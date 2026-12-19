@@ -1,0 +1,204 @@
+{
+    "levels": [
+        {
+            "codes": "W001 W201 W013 M021 M221",
+            "par": 1,
+            "balls": 3,
+            "world": "candy",
+            "tip": "Drag to aim, let go to fire. Break a block to topple the monsters!",
+            "solution": "W0"
+        },
+        {
+            "codes": "W001 W401 W015 M021 M221 M421",
+            "par": 1,
+            "balls": 3,
+            "world": "candy",
+            "tip": "Monsters can't be hurt. Break what holds them up.",
+            "solution": "W0"
+        },
+        {
+            "codes": "W001 W501 W301 W016 M021 M221 M421",
+            "par": 1,
+            "balls": 3,
+            "world": "candy",
+            "tip": "Not every block matters. Think before you shoot!",
+            "solution": "W0"
+        },
+        {
+            "codes": "I001 S201 W013 M021 M221",
+            "par": 2,
+            "balls": 4,
+            "world": "candy",
+            "tip": "Ice takes 2 hits. Stone takes 3.",
+            "solution": "I0,I0"
+        },
+        {
+            "codes": "W201 W014 W321 W331 M021 M121",
+            "par": 2,
+            "balls": 4,
+            "world": "candy",
+            "tip": "Some blocks hold others down.",
+            "solution": "W2,W3"
+        },
+        {
+            "codes": "W001 W101 W201 T011 W111 W211 M021 M121 M221",
+            "par": 1,
+            "balls": 3,
+            "world": "candy",
+            "tip": "TNT blasts everything near it.",
+            "solution": "T3"
+        },
+        {
+            "codes": "W101 W301 W015 T021 M121 M221 M421",
+            "par": 1,
+            "balls": 3,
+            "world": "candy",
+            "tip": "",
+            "solution": "W1"
+        },
+        {
+            "codes": "S001 W201 W401 W214 M221 M421",
+            "par": 1,
+            "balls": 3,
+            "world": "candy",
+            "tip": "",
+            "solution": "W2"
+        },
+        {
+            "codes": "W201 W014 W321 W331 M021 M121 S501",
+            "par": 2,
+            "balls": 4,
+            "world": "candy",
+            "tip": "",
+            "solution": "W2,W3"
+        },
+        {
+            "codes": "J001 X401 S015 M021 M221",
+            "par": 1,
+            "balls": 3,
+            "world": "meadow",
+            "tip": "Jelly breaks in 1 hit. Steel never breaks.",
+            "solution": "J0"
+        },
+        {
+            "codes": "S001 B201 S013 M121",
+            "par": 1,
+            "balls": 3,
+            "world": "meadow",
+            "tip": "Barrels roll!",
+            "solution": "B1"
+        },
+        {
+            "codes": "X001 J501 J301 W016 M021 M221 M521",
+            "par": 2,
+            "balls": 4,
+            "world": "meadow",
+            "tip": "",
+            "solution": "J1,J2"
+        },
+        {
+            "codes": "I001 S201 W013 M021 M221 W401 W601 W414 M421 M621",
+            "par": 3,
+            "balls": 5,
+            "world": "meadow",
+            "tip": "",
+            "solution": "W6,I0,I0"
+        },
+        {
+            "codes": "W001 T401 I201 W015 M021 M221",
+            "par": 3,
+            "balls": 5,
+            "world": "meadow",
+            "tip": "",
+            "solution": "W0,I2,I2"
+        },
+        {
+            "codes": "B001 W401 J201 W015 M021 M221 M421",
+            "par": 2,
+            "balls": 4,
+            "world": "meadow",
+            "tip": "",
+            "solution": "B0,J2"
+        },
+        {
+            "codes": "I101 W013 W221 B401 I701 W414 W521 W621 W434 M021 M441 M641",
+            "par": 2,
+            "balls": 4,
+            "world": "meadow",
+            "tip": "",
+            "solution": "B3,W1"
+        },
+        {
+            "codes": "X001 J501 W301 W016 M121 M321 M521",
+            "par": 2,
+            "balls": 4,
+            "world": "meadow",
+            "tip": "",
+            "solution": "J1,W2"
+        },
+        {
+            "codes": "J001 W301 W014 S501 I801 W514 J621 I721 W534 M021 M321 M641 M841",
+            "par": 2,
+            "balls": 4,
+            "world": "sunset",
+            "tip": "",
+            "solution": "W5,J0"
+        },
+        {
+            "codes": "T001 W011 I021 I401 W313 W521 M031",
+            "par": 2,
+            "balls": 4,
+            "world": "sunset",
+            "tip": "",
+            "solution": "W1,T0"
+        },
+        {
+            "codes": "I001 T401 J201 W015 M021 M321",
+            "par": 3,
+            "balls": 5,
+            "world": "sunset",
+            "tip": "",
+            "solution": "I0,I0,J2"
+        },
+        {
+            "codes": "T101 W013 W221 W231 J501 W511 W521 M021 M531",
+            "par": 3,
+            "balls": 5,
+            "world": "sunset",
+            "tip": "",
+            "solution": "W5,W1,T0"
+        },
+        {
+            "codes": "I001 J301 W014 W501 T801 W514 X621 S721 W534 M121 M321 M541 M741",
+            "par": 3,
+            "balls": 5,
+            "world": "sunset",
+            "tip": "",
+            "solution": "I0,I0,W3"
+        },
+        {
+            "codes": "W201 W014 W321 W331 M021 M121 W601 W514 I521 M721 M821",
+            "par": 4,
+            "balls": 6,
+            "world": "sunset",
+            "tip": "",
+            "solution": "W2,W3,I8,I8"
+        },
+        {
+            "codes": "I001 T301 W014 J501 I801 W514 X621 W721 W534 M021 M221 M541 M741",
+            "par": 3,
+            "balls": 5,
+            "world": "sunset",
+            "tip": "",
+            "solution": "I0,I0,W5"
+        },
+        {
+            "codes": "J001 X011 W021 S301 T601 W314 S421 X521 W334 M031 M341 M541",
+            "par": 4,
+            "balls": 6,
+            "world": "sunset",
+            "tip": "",
+            "solution": "W2,S3,S3,S3"
+        }
+    ]
+}
