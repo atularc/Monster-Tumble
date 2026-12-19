@@ -106,7 +106,7 @@ namespace MonsterTower
                 Button(endBtns, "Retry", new Vector2(70, 0), 140, Teal, Color.white, () => game.Restart(), true);
             }
             for (int i = 0; i < 3; i++) { endStars[i].color = i < stars ? Color.white : new Color(0.85f, 0.85f, 0.9f, 0.5f); endStars[i].transform.localScale = Vector3.zero; }
-            endT = win ? -0.4f : -0.3f;   // the card appears after a short beat
+            endT = win ? -0.15f : -0.1f;   // the card appears after a short beat
             endVeil.alpha = 0;
         }
         public void HideEnd() { endT = -1; SetVeil(endVeil, false); endVeil.alpha = 0; }

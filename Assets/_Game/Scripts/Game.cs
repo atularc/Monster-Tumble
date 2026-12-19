@@ -18,7 +18,7 @@ namespace MonsterTower
         // layout (pixels, origin top-left)
         float W, H, GW, S, cx, pivotY, groundY, topY, cell = 60;
         // state
-        int balls, shotsFired, offThisShot; bool ended, pointerDown; float sinceShot = 9, laughT, shake, slowT, hitstop, recoil, cannonAng, t;
+        int balls, shotsFired, offThisShot; bool ended, pointerDown; float sinceShot = 9, sinceOff = 9, calmT, laughT, shake, slowT, hitstop, recoil, cannonAng, t;
         Vector2? aim; Ball ball; bool cheer;
         readonly Stack<(Board.Snap[] snap, int balls, int shots)> undo = new Stack<(Board.Snap[], int, int)>();
 
@@ -102,7 +102,7 @@ namespace MonsterTower
             b.OnOff = it =>
             {
                 MonFallOff(it);
-                if (it.t == 'M') { offThisShot++; ui.Bump(); sfx.Play("squeal" + Mathf.Min(4, offThisShot - 1)); ui.Refresh(lvIndex, board.MonstersLeft, balls, LV.balls); }
+                if (it.t == 'M') { offThisShot++; sinceOff = 0; ui.Bump(); sfx.Play("squeal" + Mathf.Min(4, offThisShot - 1)); ui.Refresh(lvIndex, board.MonstersLeft, balls, LV.balls); }
                 if (it.t == 'F') sfx.Play("quack");
             };
             b.OnStumble = it => { if (mons.TryGetValue(it.id, out var m)) m.dizzy = Mathf.Max(m.dizzy, 1.2f); };
@@ -332,7 +332,7 @@ namespace MonsterTower
             if (hitstop > 0) { hitstop -= dt; return; }
             float scale = slowT > 0 ? 0.4f : 1; slowT = Mathf.Max(0, slowT - dt);
             float d = dt * scale;
-            recoil = Mathf.Max(0, recoil - d * 4); shake = Mathf.Max(0, shake - d * 22); zoomPunch = Mathf.Max(0, zoomPunch - d * 2.5f); laughT = Mathf.Max(0, laughT - d); sinceShot += d;
+            recoil = Mathf.Max(0, recoil - d * 4); shake = Mathf.Max(0, shake - d * 22); zoomPunch = Mathf.Max(0, zoomPunch - d * 2.5f); laughT = Mathf.Max(0, laughT - d); sinceShot += d; sinceOff += d;
 
             var p = Pivot(); Vector2? tgt = ball != null && !ball.miss ? new Vector2(ball.x1, ball.y1) : aim;
             if (tgt.HasValue) { float want = Mathf.Clamp(Mathf.Atan2(tgt.Value.x - p.x, p.y - tgt.Value.y), -1.05f, 1.05f); cannonAng += (want - cannonAng) * Mathf.Min(1, d * 14); }
@@ -371,7 +371,21 @@ namespace MonsterTower
 
         void CheckEnd()
         {
-            if (ended || ball != null || sinceShot < 0.3f || !board.Settled) return;
+            if (ended || ball != null || sinceShot < 0.3f) return;
+            int left = board.MonstersLeft;
+            // the remaining monsters are calm: none of them moving, no block near them flying about
+            bool calm = true;
+            foreach (var it in board.items)
+            {
+                if (!it.alive || it.off) continue;
+                float v = it.rb.linearVelocity.magnitude, w = Mathf.Abs(it.rb.angularVelocity);
+                if (it.t == 'M' ? v > 0.25f || w > 25 : v > 1.5f) { calm = false; break; }
+            }
+            calmT = calm ? calmT + Time.deltaTime : 0;
+            // a win shows a beat after the last monster drops (blocks may still be rocking: that doesn't matter);
+            // the out-of-balls loss waits until the remaining monsters are clearly staying put, at most 4 s
+            bool ready = left == 0 ? sinceOff > 0.5f : board.Settled || calmT > 0.6f || sinceShot > 4f;
+            if (!ready) return;
             if (offThisShot >= 2)
             {
                 int n = offThisShot;
@@ -379,7 +393,6 @@ namespace MonsterTower
                 sfx.Play("combo" + Mathf.Min(5, n)); offThisShot = 0;
             }
             if (board.DuckLost) { End(false, "The duck fell!", "Ducks must stay on the island. Undo and try again.", 0); return; }
-            int left = board.MonstersLeft;
             if (left == 0)
             {
                 int used = shotsFired, stars = used <= LV.par ? 3 : used == LV.par + 1 ? 2 : 1;
