@@ -12,21 +12,42 @@ namespace MonsterTower
     {
         static readonly Color Ink = Art.C("#2b2440"), Teal = Art.C("#22b8a6"), TealEdge = Art.C("#15877a"), Soft = Art.C("#eef0f7"), Sub = Art.C("#5b5470"), Edge = new Color(0.17f, 0.14f, 0.25f, 0.15f);
         Game game; TMP_FontAsset font;
-        RectTransform canvasRT;
-        TextMeshProUGUI lvText, monText, coachText; Image coachBg; float coachA, coachWant;
-        RectTransform ballsRow; readonly List<Image> ballIcons = new List<Image>();
-        CanvasGroup endVeil, lvVeil; RectTransform endCard, lvCard; TextMeshProUGUI endTitle, endText; readonly Image[] endStars = new Image[3];
-        RectTransform endBtns; float endT = -1; int endStarCount; bool endWin;
-        RectTransform grid; float gridT = 9; TextMeshProUGUI bannerText; float bannerT = -1;
-        Button undoBtn; RectTransform monPill; float bumpT = 1; int lastMon = -1, lastBalls = -1; readonly List<float> ballPop = new List<float>();
-        RectTransform bannerRT; Image bannerBg; TextMeshProUGUI introText, introSub; CanvasGroup introCg; float introT = 9;
+        // Everything below lives in the scene (made once by Monster Tower > 3. Add missing scene objects) and can be edited there.
+        // The code never rebuilds it: it only fills in text, shows and hides parts, animates them and wires the buttons.
+        [SerializeField] RectTransform canvasRT;
+        [SerializeField] TextMeshProUGUI lvText, monText, coachText; [SerializeField] Image coachBg; float coachA, coachWant;
+        [SerializeField] RectTransform ballsRow; [SerializeField] List<Image> ballIcons = new List<Image>();
+        [SerializeField] CanvasGroup endVeil, lvVeil; [SerializeField] RectTransform endCard, lvCard; [SerializeField] TextMeshProUGUI endTitle, endText; [SerializeField] Image[] endStars = new Image[3];
+        [SerializeField] RectTransform winButtons, loseButtons; [SerializeField] TextMeshProUGUI nextLabel;
+        float endT = -1; int endStarCount; bool endWin, hasNext;
+        [SerializeField] RectTransform grid; float gridT = 9; [SerializeField] TextMeshProUGUI bannerText; float bannerT = -1;
+        [SerializeField] Button levelButton, restartButton, undoBtn, replayButton, nextButton, loseUndoButton, retryButton, closeButton;
+        [SerializeField] RectTransform monPill; float bumpT = 1; int lastMon = -1, lastBalls = -1; readonly List<float> ballPop = new List<float>();
+        [SerializeField] RectTransform bannerRT; [SerializeField] Image bannerBg; [SerializeField] TextMeshProUGUI introText, introSub; [SerializeField] CanvasGroup introCg; float introT = 9;
 
         public bool Blocking => (endVeil && endVeil.blocksRaycasts) || (lvVeil && lvVeil.blocksRaycasts);
+        public bool InScene => canvasRT != null;
         public void AudioUnlock() { }
 
         public void Build(Game g)
         {
             game = g;
+            font = Resources.Load<TMP_FontAsset>("Fonts/Fredoka SDF");
+            if (!InScene) { Debug.LogWarning("[MT] The UI is not in the scene yet: run Monster Tower > 3. Add missing scene objects. Using a temporary one."); BuildLayout(); }
+            Wire(levelButton, ShowLevels); Wire(restartButton, () => game.Restart()); Wire(undoBtn, () => game.DoUndo());
+            Wire(replayButton, () => game.Restart()); Wire(nextButton, () => { if (hasNext) game.Next(); else ShowLevels(); });
+            Wire(loseUndoButton, () => game.DoUndo()); Wire(retryButton, () => game.Restart());
+            Wire(closeButton, () => SetVeil(lvVeil, false));
+            // start hidden (the scene may have them switched on while you edit them)
+            SetVeil(endVeil, false); SetVeil(lvVeil, false);
+            if (bannerRT) bannerRT.gameObject.SetActive(false);
+            if (introCg) introCg.alpha = 0;
+        }
+        static void Wire(Button b, Action a) { if (b) b.onClick.AddListener(() => a()); }
+
+        // Makes the whole UI under this object. Called once by the editor tool (or as a stand-in if the scene has none).
+        public void BuildLayout()
+        {
             font = Resources.Load<TMP_FontAsset>("Fonts/Fredoka SDF");
             if (!FindAnyObjectByType<EventSystem>()) { var es = new GameObject("EventSystem"); es.AddComponent<EventSystem>(); es.AddComponent<StandaloneInputModule>(); }
             var cgo = new GameObject("UI", typeof(RectTransform)); cgo.transform.SetParent(transform, false);
@@ -37,39 +58,40 @@ namespace MonsterTower
 
             // ---- top bar: level button, monsters left, restart ----
             var top = Rect("Top", canvasRT, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -12), new Vector2(532, 48), new Vector2(0.5f, 1));
-            var lvBtn = Pill("Level", top, new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(118, 46), Color.white, () => ShowLevels());
+            var lvBtn = Pill("Level", top, new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(118, 46), Color.white, true);
+            levelButton = lvBtn.GetComponent<Button>();
             lvText = Label(lvBtn, "Level 1", 19, Ink);
-            var mon = monPill = Pill("Monsters", top, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(104, 46), Color.white, null);
+            var mon = monPill = Pill("Monsters", top, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(104, 46), Color.white, false);
             var mi = Img("Icon", mon, Art.Get("monsters", "mon_green"), new Vector2(0, 0.5f), new Vector2(30, 0), new Vector2(34, 37));
             mi.preserveAspect = true;
             monText = Label(mon, "× 0", 19, Ink); monText.rectTransform.offsetMin = new Vector2(46, 0); monText.alignment = TextAlignmentOptions.MidlineLeft;
-            var rs = Pill("Restart", top, new Vector2(1, 0.5f), new Vector2(-14, 0), new Vector2(46, 46), Color.white, () => game.Restart());
+            var rs = Pill("Restart", top, new Vector2(1, 0.5f), new Vector2(-14, 0), new Vector2(46, 46), Color.white, true);
+            restartButton = rs.GetComponent<Button>();
             Img("Icon", rs, Art.Restart, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(30, 30));
 
             // ---- tip bubble ----
             var coach = Rect("Coach", canvasRT, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -72), new Vector2(440, 44), new Vector2(0.5f, 1));
-            coachBg = coach.gameObject.AddComponent<Image>(); coachBg.sprite = Art.Round; coachBg.type = Image.Type.Sliced; coachBg.pixelsPerUnitMultiplier = 1.6f; coachBg.color = new Color(Ink.r, Ink.g, Ink.b, 0.9f); coachBg.raycastTarget = false;
+            coachBg = coach.gameObject.AddComponent<Image>(); coachBg.sprite = Art.Round; coachBg.type = Image.Type.Sliced; coachBg.pixelsPerUnitMultiplier = 1.6f; coachBg.color = new Color(Ink.r, Ink.g, Ink.b, 0); coachBg.raycastTarget = false;
             coachText = Label(coach, "", 16, Color.white); coachText.rectTransform.offsetMin = new Vector2(16, 6); coachText.rectTransform.offsetMax = new Vector2(-16, -6);
-            var fit = coach.gameObject.AddComponent<ContentSizeFitter>(); fit.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
 
             // ---- bottom bar: balls left, undo ----
             var bot = Rect("Bottom", canvasRT, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(532, 48), new Vector2(0.5f, 0));
-            var bp = Pill("Balls", bot, new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(60, 46), new Color(1, 1, 1, 0.85f), null);
-            ballsRow = bp;
-            undoBtn = Pill("Undo", bot, new Vector2(1, 0.5f), new Vector2(-14, 0), new Vector2(86, 46), Color.white, () => game.DoUndo()).GetComponent<Button>();
+            ballsRow = Pill("Balls", bot, new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(60, 46), new Color(1, 1, 1, 0.85f), false);
+            ballIcons.Clear();
+            for (int i = 0; i < 6; i++) { var b = Img("Ball" + (i + 1), ballsRow, Art.Get("fx", "ball"), new Vector2(0, 0.5f), new Vector2(24 + i * 30, 0), new Vector2(24, 24)); b.preserveAspect = true; ballIcons.Add(b); }
+            undoBtn = Pill("Undo", bot, new Vector2(1, 0.5f), new Vector2(-14, 0), new Vector2(86, 46), Color.white, true).GetComponent<Button>();
             Label((RectTransform)undoBtn.transform, "Undo", 19, Ink);
 
-            // ---- combo banner ----
-            // combo banner: white text on a solid colour pill, readable on any background, no outlines
+            // ---- combo banner: white text on a solid colour pill, readable on any background, no outlines ----
             var br = bannerRT = Rect("Banner", canvasRT, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 220), new Vector2(330, 64), new Vector2(0.5f, 0.5f));
-            bannerBg = br.gameObject.AddComponent<Image>(); bannerBg.sprite = Art.Round; bannerBg.type = Image.Type.Sliced; bannerBg.pixelsPerUnitMultiplier = 1f; bannerBg.raycastTarget = false;
-            bannerText = Label(br, "", 32, Color.white); br.gameObject.SetActive(false);
+            bannerBg = br.gameObject.AddComponent<Image>(); bannerBg.sprite = Art.Round; bannerBg.type = Image.Type.Sliced; bannerBg.pixelsPerUnitMultiplier = 1f; bannerBg.raycastTarget = false; bannerBg.color = Teal;
+            bannerText = Label(br, "Double topple!", 32, Color.white); br.gameObject.SetActive(false);
 
-            // level intro: big number that drops in, world name under it
+            // ---- level intro: big number that drops in, world name under it ----
             var ir = Rect("Intro", canvasRT, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 150), new Vector2(400, 110), new Vector2(0.5f, 0.5f));
             introCg = ir.gameObject.AddComponent<CanvasGroup>(); introCg.blocksRaycasts = false; introCg.alpha = 0;
-            introText = Label(Rect("T", ir, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 70), new Vector2(0.5f, 1)), "", 56, Ink);
-            introSub = Label(Rect("S", ir, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 34), new Vector2(0.5f, 0)), "", 20, Sub);
+            introText = Label(Rect("Title", ir, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 70), new Vector2(0.5f, 1)), "Level 1", 56, Ink);
+            introSub = Label(Rect("World", ir, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 34), new Vector2(0.5f, 0)), "Candy", 20, Sub);
 
             BuildEnd(); BuildLevels();
         }
@@ -77,34 +99,31 @@ namespace MonsterTower
         // ---------------- end card ----------------
         void BuildEnd()
         {
-            endVeil = Veil("EndVeil", out endCard, new Vector2(340, 300));
+            endVeil = Veil("EndCard", out endCard, new Vector2(340, 300));
             var stars = Rect("Stars", endCard, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(220, 74), new Vector2(0.5f, 1));
-            for (int i = 0; i < 3; i++) { endStars[i] = Img("Star" + i, stars, Art.Get("fx", "star"), new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 68, i == 1 ? 10 : -2), new Vector2(62, 62)); endStars[i].preserveAspect = true; }
-            endTitle = Label(Rect("Title", endCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -98), new Vector2(-30, 40), new Vector2(0.5f, 1)), "Toppled!", 31, Ink);
-            endText = Label(Rect("Text", endCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -142), new Vector2(-36, 52), new Vector2(0.5f, 1)), "", 17, Sub);
+            for (int i = 0; i < 3; i++) { endStars[i] = Img("Star" + (i + 1), stars, Art.Get("fx", "star"), new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 68, i == 1 ? 10 : -2), new Vector2(62, 62)); endStars[i].preserveAspect = true; }
+            endTitle = Label(Rect("Title", endCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -100), new Vector2(-30, 40), new Vector2(0.5f, 1)), "Perfect topple!", 31, Ink);
+            endText = Label(Rect("Text", endCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -146), new Vector2(-36, 52), new Vector2(0.5f, 1)), "1 ball used. Best: 1.", 17, Sub);
             endText.textWrappingMode = TextWrappingModes.Normal;
-            endBtns = Rect("Buttons", endCard, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 22), new Vector2(300, 52), new Vector2(0.5f, 0));
+            winButtons = Rect("WinButtons", endCard, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 22), new Vector2(300, 52), new Vector2(0.5f, 0));
+            replayButton = Button(winButtons, "Replay", new Vector2(-72, 0), 118, Soft, Ink, false, out _);
+            nextButton = Button(winButtons, "Next", new Vector2(70, 0), 140, Teal, Color.white, true, out nextLabel);
+            loseButtons = Rect("LoseButtons", endCard, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 22), new Vector2(300, 52), new Vector2(0.5f, 0));
+            loseUndoButton = Button(loseButtons, "Undo", new Vector2(-72, 0), 118, Soft, Ink, false, out _);
+            retryButton = Button(loseButtons, "Retry", new Vector2(70, 0), 140, Teal, Color.white, true, out _);
+            loseButtons.gameObject.SetActive(false);
         }
 
         public void ShowEnd(bool win, string title, string text, int stars, bool hasNext)
         {
-            endWin = win; endStarCount = stars;
-            foreach (Transform c in endBtns) Destroy(c.gameObject);
-            endCard.sizeDelta = new Vector2(340, win ? 300 : 230);
-            endCard.Find("Stars").gameObject.SetActive(win);
+            endWin = win; endStarCount = stars; this.hasNext = hasNext;
+            winButtons.gameObject.SetActive(win); loseButtons.gameObject.SetActive(!win);
+            if (nextLabel) nextLabel.text = hasNext ? "Next" : "Levels";
+            endCard.sizeDelta = new Vector2(endCard.sizeDelta.x, win ? 300 : 230);
+            endStars[0].transform.parent.gameObject.SetActive(win);
             ((RectTransform)endTitle.transform.parent).anchoredPosition = new Vector2(0, win ? -100 : -30);
             ((RectTransform)endText.transform.parent).anchoredPosition = new Vector2(0, win ? -146 : -76);
             endTitle.text = title; endText.text = text;
-            if (win)
-            {
-                Button(endBtns, "Replay", new Vector2(-72, 0), 118, Soft, Ink, () => game.Restart());
-                Button(endBtns, hasNext ? "Next" : "Levels", new Vector2(70, 0), 140, Teal, Color.white, () => { if (hasNext) game.Next(); else ShowLevels(); }, true);
-            }
-            else
-            {
-                Button(endBtns, "Undo", new Vector2(-72, 0), 118, Soft, Ink, () => game.DoUndo());
-                Button(endBtns, "Retry", new Vector2(70, 0), 140, Teal, Color.white, () => game.Restart(), true);
-            }
             for (int i = 0; i < 3; i++) { endStars[i].color = i < stars ? Color.white : new Color(0.85f, 0.85f, 0.9f, 0.5f); endStars[i].transform.localScale = Vector3.zero; }
             endT = win ? -0.15f : -0.1f;   // the card appears after a short beat
             endVeil.alpha = 0;
@@ -114,34 +133,47 @@ namespace MonsterTower
         // ---------------- level menu ----------------
         void BuildLevels()
         {
-            lvVeil = Veil("LevelVeil", out lvCard, new Vector2(380, 560));
+            lvVeil = Veil("LevelMenu", out lvCard, new Vector2(380, 560));
             Label(Rect("Title", lvCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -20), new Vector2(0, 40), new Vector2(0.5f, 1)), "Levels", 31, Ink);
             grid = Rect("Grid", lvCard, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -74), new Vector2(340, 400), new Vector2(0.5f, 1));
             var gl = grid.gameObject.AddComponent<GridLayoutGroup>(); gl.cellSize = new Vector2(60, 60); gl.spacing = new Vector2(10, 10); gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 5; gl.childAlignment = TextAnchor.UpperCenter;
+            for (int i = 0; i < Levels.All.Length; i++) MakeCell(i);
             var close = Rect("Close", lvCard, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 20), new Vector2(120, 48), new Vector2(0.5f, 0));
-            Button(close, "Close", Vector2.zero, 120, Soft, Ink, () => { SetVeil(lvVeil, false); });
+            closeButton = Button(close, "Close", Vector2.zero, 120, Soft, Ink, false, out _);
+        }
+
+        // one level button: background, number, three stars
+        Transform MakeCell(int i)
+        {
+            var b = new GameObject("L" + (i + 1), typeof(RectTransform)); b.transform.SetParent(grid, false);
+            var im = b.AddComponent<Image>(); im.sprite = Art.Round; im.type = Image.Type.Sliced; im.pixelsPerUnitMultiplier = 2.4f; im.color = Soft;
+            var bt = b.AddComponent<Button>(); bt.targetGraphic = im; b.AddComponent<Squish>();
+            var cb = bt.colors; cb.disabledColor = new Color(1, 1, 1, 0.55f); bt.colors = cb;
+            Label((RectTransform)b.transform, (i + 1).ToString(), 21, Ink);
+            for (int s = 0; s < 3; s++) Img("Star" + (s + 1), (RectTransform)b.transform, Art.Get("fx", "star"), new Vector2(0.5f, 0), new Vector2((s - 1) * 15, 13), new Vector2(14, 14)).gameObject.SetActive(false);
+            return b.transform;
         }
 
         void ShowLevels()
         {
-            foreach (Transform c in grid) Destroy(c.gameObject);
             var all = Levels.All;
-            for (int i = 0; i < all.Length; i++)
+            while (grid.childCount < all.Length) MakeCell(grid.childCount);
+            for (int i = 0; i < grid.childCount; i++)
             {
+                var cell = grid.GetChild(i); cell.gameObject.SetActive(i < all.Length); if (i >= all.Length) continue;
                 int idx = i; bool open = Game.Unlocked(i), cur = i == game.LevelIndex; int st = Game.StarsOf(i);
-                var b = new GameObject("L" + (i + 1), typeof(RectTransform)); b.transform.SetParent(grid, false);
-                var im = b.AddComponent<Image>(); im.sprite = Art.Round; im.type = Image.Type.Sliced; im.pixelsPerUnitMultiplier = 2.4f;
+                var im = cell.GetComponent<Image>(); var bt = cell.GetComponent<Button>();
                 Color world = all[i].world == "meadow" ? Art.C("#e3f6dc") : all[i].world == "sunset" ? Art.C("#ffe6d2") : Art.C("#ffe1ef");
                 im.color = cur ? Teal : open ? world : Soft;
-                var bt = b.AddComponent<Button>(); bt.targetGraphic = im; bt.interactable = open; b.AddComponent<Squish>();
-                var cb = bt.colors; cb.disabledColor = new Color(1, 1, 1, 0.55f); bt.colors = cb;
-                bt.onClick.AddListener(() => { SetVeil(lvVeil, false); game.LoadLevel(idx); });
-                var n = Label((RectTransform)b.transform, (i + 1).ToString(), 21, cur ? Color.white : Ink);
-                n.rectTransform.offsetMin = new Vector2(0, st > 0 ? 14 : 0);
-                for (int s = 0; s < 3 && st > 0; s++)
+                bt.interactable = open;
+                bt.onClick.RemoveAllListeners(); bt.onClick.AddListener(() => { SetVeil(lvVeil, false); game.LoadLevel(idx); });
+                var n = cell.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (n) { n.text = (i + 1).ToString(); n.color = cur ? Color.white : Ink; n.rectTransform.offsetMin = new Vector2(0, st > 0 ? 14 : 0); }
+                for (int s = 0; s < 3; s++)
                 {
-                    var si = Img("s", (RectTransform)b.transform, Art.Get("fx", "star"), new Vector2(0.5f, 0), new Vector2((s - 1) * 15, 13), new Vector2(14, 14));
-                    si.color = s < st ? Color.white : new Color(1, 1, 1, 0.3f);
+                    var si = cell.Find("Star" + (s + 1)); if (!si) continue;
+                    si.gameObject.SetActive(st > 0);
+                    si.GetComponent<Image>().color = s < st ? Color.white : new Color(1, 1, 1, 0.3f);
                 }
             }
             SetVeil(lvVeil, true); lvVeil.alpha = 0; lvCard.localScale = Vector3.one * 0.85f; gridT = 0;
@@ -259,7 +291,7 @@ namespace MonsterTower
             var go = new GameObject(name, typeof(RectTransform)); var rt = (RectTransform)go.transform; rt.SetParent(parent, false);
             rt.anchorMin = aMin; rt.anchorMax = aMax; rt.pivot = pivot; rt.sizeDelta = size; rt.anchoredPosition = pos; return rt;
         }
-        RectTransform Pill(string name, RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color c, Action onClick)
+        RectTransform Pill(string name, RectTransform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color c, bool button)
         {
             var piv = new Vector2(anchor.x, 0.5f);
             // a soft darker edge under each pill, like the prototype's 0 3px 0 shadow
@@ -267,16 +299,17 @@ namespace MonsterTower
             var ei = edge.gameObject.AddComponent<Image>(); ei.sprite = Art.Round; ei.type = Image.Type.Sliced; ei.pixelsPerUnitMultiplier = 64f / Mathf.Min(size.x, size.y) * 0.95f; ei.color = Edge; ei.raycastTarget = false;
             var rt = Rect(name, parent, anchor, anchor, pos, size, piv);
             var im = rt.gameObject.AddComponent<Image>(); im.sprite = Art.Round; im.type = Image.Type.Sliced; im.pixelsPerUnitMultiplier = 64f / Mathf.Min(size.x, size.y) * 0.95f; im.color = c;
-            if (onClick != null) { var b = rt.gameObject.AddComponent<Button>(); b.targetGraphic = im; b.onClick.AddListener(() => onClick()); Press(b, rt, edge); rt.gameObject.AddComponent<Squish>().edge = edge; }
+            if (button) { var b = rt.gameObject.AddComponent<Button>(); b.targetGraphic = im; Press(b, rt, edge); rt.gameObject.AddComponent<Squish>().edge = edge; }
             else im.raycastTarget = false;
             return rt;
         }
-        void Button(RectTransform parent, string text, Vector2 pos, float w, Color bg, Color fg, Action onClick, bool big = false)
+        Button Button(RectTransform parent, string text, Vector2 pos, float w, Color bg, Color fg, bool big, out TextMeshProUGUI label)
         {
             var edgeCol = big ? TealEdge : Edge;
-            var rt = Pill(text, parent, new Vector2(0.5f, 0.5f), pos, new Vector2(w, big ? 52 : 48), bg, onClick);
+            var rt = Pill(text, parent, new Vector2(0.5f, 0.5f), pos, new Vector2(w, big ? 52 : 48), bg, true);
             var edge = parent.Find(text + "Edge"); if (edge) { edge.GetComponent<Image>().color = edgeCol; ((RectTransform)edge).anchoredPosition = pos + new Vector2(0, big ? -4 : -3); }
-            Label(rt, text, big ? 21 : 18, fg);
+            label = Label(rt, text, big ? 21 : 18, fg);
+            return rt.GetComponent<Button>();
         }
         static void Press(Button b, RectTransform rt, RectTransform edge)
         {
@@ -306,26 +339,7 @@ namespace MonsterTower
             var ci = card.gameObject.AddComponent<Image>(); ci.sprite = Art.Round; ci.type = Image.Type.Sliced; ci.pixelsPerUnitMultiplier = 1.1f; ci.color = Color.white;
             return cg;
         }
-        static void SetVeil(CanvasGroup cg, bool on) { cg.blocksRaycasts = on; cg.interactable = on; if (!on) cg.alpha = 0; cg.gameObject.SetActive(on); }
+        static void SetVeil(CanvasGroup cg, bool on) { if (!cg) return; cg.blocksRaycasts = on; cg.interactable = on; if (!on) cg.alpha = 0; cg.gameObject.SetActive(on); }
     }
 }
 
-namespace MonsterTower
-{
-    // Press feedback for every button: squash down on touch, spring back past 1 on release.
-    public class Squish : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
-    {
-        public RectTransform edge; bool down; float s = 1, v;
-        public void OnPointerDown(PointerEventData e) { down = true; }
-        public void OnPointerUp(PointerEventData e) { if (down) v += 4; down = false; }
-        public void OnPointerExit(PointerEventData e) { down = false; }
-        void Update()
-        {
-            float target = down ? 0.9f : 1f, dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
-            v += (target - s) * 400 * dt; v *= Mathf.Exp(-18 * dt); s += v * dt;
-            if (Mathf.Abs(s - 1) < 0.0005f && Mathf.Abs(v) < 0.001f && !down) { s = 1; v = 0; }
-            transform.localScale = new Vector3(s, s, 1);
-            if (edge) edge.localScale = transform.localScale;
-        }
-    }
-}

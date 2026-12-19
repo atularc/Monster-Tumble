@@ -17,7 +17,7 @@ namespace MonsterTower.EditorTools
         public static string BuildDir => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Build", "Web"));
 
         [MenuItem("Monster Tower/1. Prepare project")]
-        public static void Prepare() { ImportTmp(); Textures(); Font(); TrimTmp(); MakeScene(); Player(); AssetDatabase.SaveAssets(); }
+        public static void Prepare() { ImportTmp(); Shapes(); Textures(); Font(); TrimTmp(); MakeScene(); AddMissing(); Player(); AssetDatabase.SaveAssets(); }
 
         [MenuItem("Monster Tower/2. Build Web")]
         public static void BuildWeb()
@@ -40,12 +40,14 @@ namespace MonsterTower.EditorTools
             Debug.Log("[MT] TMP essentials imported");
         }
 
+        // Import settings are set once, for new pictures only: a picture already set up as a sprite keeps whatever you changed.
         static void Textures()
         {
             foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { ArtDir }))
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 var ti = (TextureImporter)AssetImporter.GetAtPath(path);
+                if (ti.textureType == TextureImporterType.Sprite || path.Contains("/ui/")) continue;
                 string name = Path.GetFileNameWithoutExtension(path);
                 bool bg = name.StartsWith("bg_");
                 ti.textureType = TextureImporterType.Sprite;
@@ -107,8 +109,10 @@ namespace MonsterTower.EditorTools
             AssetDatabase.SaveAssets();
         }
 
+        // Only makes the scene if there is none. An existing scene is never replaced, so your edits in it are kept.
         static void MakeScene()
         {
+            if (File.Exists(Scene)) { if (!EditorBuildSettings.scenes.Any(x => x.path == Scene)) EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Scene, true) }; return; }
             var sc = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
@@ -119,6 +123,54 @@ namespace MonsterTower.EditorTools
             EditorSceneManager.SaveScene(sc, Scene);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Scene, true) };
             Debug.Log("[MT] scene saved");
+        }
+
+        // Adds whatever the scene is missing (world objects, UI canvas, event system) and keeps everything that is already there.
+        [MenuItem("Monster Tower/3. Add missing scene objects")]
+        public static void AddMissing()
+        {
+            Shapes();
+            var sc = EditorSceneManager.GetActiveScene();
+            if (sc.path != Scene) sc = EditorSceneManager.OpenScene(Scene, OpenSceneMode.Single);
+            var game = Object.FindAnyObjectByType<Game>();
+            if (!game) game = new GameObject("Game").AddComponent<Game>();
+            game.AddMissingSceneObjects();
+            var ui = game.GetComponent<Ui>();
+            if (!ui.InScene) ui.BuildLayout();
+            if (!Object.FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>()) { var es = new GameObject("EventSystem"); es.AddComponent<UnityEngine.EventSystems.EventSystem>(); es.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>(); }
+            EditorUtility.SetDirty(game); EditorUtility.SetDirty(ui);
+            EditorSceneManager.MarkSceneDirty(sc);
+            EditorSceneManager.SaveScene(sc);
+            Debug.Log("[MT] scene checked: missing objects added, nothing existing changed");
+        }
+
+        // Saves the shapes the game draws in code (UI rounds, shadow, aim reticle, restart icon) as pictures, once, so the scene
+        // can use them and they can be edited. An existing file is never overwritten.
+        public static void Shapes()
+        {
+            const string dir = ArtDir + "/ui";
+            Directory.CreateDirectory(dir);
+            void Save(string name, Sprite s, float ppu, Vector4 border)
+            {
+                string path = dir + "/" + name + ".png";
+                if (File.Exists(path)) return;
+                File.WriteAllBytes(path, s.texture.EncodeToPNG());
+                AssetDatabase.ImportAsset(path);
+                var ti = (TextureImporter)AssetImporter.GetAtPath(path);
+                ti.textureType = TextureImporterType.Sprite; ti.spriteImportMode = SpriteImportMode.Single; ti.mipmapEnabled = false;
+                ti.alphaIsTransparency = true; ti.wrapMode = TextureWrapMode.Clamp; ti.filterMode = FilterMode.Bilinear; ti.npotScale = TextureImporterNPOTScale.None;
+                ti.textureCompression = TextureImporterCompression.Uncompressed;
+                ti.spritePixelsPerUnit = ppu; ti.spriteBorder = border;
+                var st = new TextureImporterSettings(); ti.ReadTextureSettings(st); st.spriteMeshType = SpriteMeshType.FullRect; ti.SetTextureSettings(st);
+                ti.SaveAndReimport();
+            }
+            Save("round", Art.MakeRound(), 100, new Vector4(31, 31, 31, 31));
+            Save("circle", Art.MakeCircle(64, false), 64, Vector4.zero);
+            Save("ring", Art.MakeCircle(128, true), 128, Vector4.zero);
+            Save("square", Art.MakeSquare(), 4, Vector4.zero);
+            Save("shadow", Art.MakeShadow(), 128, Vector4.zero);
+            Save("reticle", Art.MakeReticle(), 128, Vector4.zero);
+            Save("restart", Art.MakeRestart(), 64, Vector4.zero);
         }
 
         static void Player()

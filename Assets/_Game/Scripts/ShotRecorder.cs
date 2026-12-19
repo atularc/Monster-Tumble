@@ -10,6 +10,48 @@ namespace MonsterTower
         public static void Run(int itemIndex, int frames, float every) { var go = new GameObject("ShotRecorder"); go.AddComponent<ShotRecorder>().StartCoroutine(go.GetComponent<ShotRecorder>().Go(itemIndex, frames, every)); }
         // plays every level with its solution, saving frames: Logs/play/LNN_kk.png, and a summary in Logs/play/result.txt
         public static void PlayAll(int from = 0, int to = 25) { var go = new GameObject("ShotRecorder"); var r = go.AddComponent<ShotRecorder>(); r.StartCoroutine(r.All(from, to)); }
+        // Gameplay video: plays the given levels with their winning shots, aiming like a player, and saves every frame
+        // at 30 fps game time (Time.captureFramerate), so the video is smooth however slow the capture is. Stops after `seconds`.
+        public static void Video(int[] levels, string dir, float seconds) { var go = new GameObject("ShotRecorder"); var r = go.AddComponent<ShotRecorder>(); r.StartCoroutine(r.Vid(levels, dir, seconds)); }
+        IEnumerator Vid(int[] levels, string dir, float seconds)
+        {
+            System.IO.Directory.CreateDirectory(dir);
+            foreach (var f in System.IO.Directory.GetFiles(dir)) System.IO.File.Delete(f);
+            Time.captureFramerate = 30; int frame = 0, max = Mathf.RoundToInt(seconds * 30);
+            System.Func<int, IEnumerator> wait = n => Frames(n, dir, () => frame++, () => frame >= max);
+            foreach (int i in levels)
+            {
+                if (frame >= max) break;
+                Game.I.LoadLevel(i);
+                yield return wait(40);
+                foreach (var tag in Levels.All[i].solution.Split(','))
+                {
+                    int id = int.Parse(tag.Substring(1)); int w = 0;
+                    while (!Game.I.DebugReady && w < 240 && frame < max) { yield return wait(1); w++; }
+                    var from = Game.I.DebugAimStart;
+                    for (int k = 0; k <= 24 && frame < max; k++) { Game.I.DebugAim(id, from, k / 24f); yield return wait(1); }
+                    yield return wait(8);
+                    if (!Game.I.DebugFire(id)) break;
+                    yield return wait(20);
+                }
+                int e = 0; while (!Game.I.DebugEnded && e < 240 && frame < max) { yield return wait(1); e++; }
+                yield return wait(45);
+            }
+            Time.captureFramerate = 0;
+            System.IO.File.WriteAllText(dir + "/done.txt", frame.ToString());
+            Destroy(gameObject);
+        }
+        IEnumerator Frames(int n, string dir, System.Action next, System.Func<bool> full)
+        {
+            for (int i = 0; i < n && !full(); i++)
+            {
+                yield return new WaitForEndOfFrame();
+                var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                int f = 0; next(); f = System.IO.Directory.GetFiles(dir, "*.jpg").Length;
+                System.IO.File.WriteAllBytes($"{dir}/f{f:0000}.jpg", tex.EncodeToJPG(90)); Destroy(tex);
+                yield return null;
+            }
+        }
         IEnumerator Snap(string path)
         {
             yield return new WaitForEndOfFrame();

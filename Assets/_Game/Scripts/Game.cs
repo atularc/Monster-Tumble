@@ -22,8 +22,16 @@ namespace MonsterTower
         Vector2? aim; Ball ball; bool cheer;
         readonly Stack<(Board.Snap[] snap, int balls, int shots)> undo = new Stack<(Board.Snap[], int, int)>();
 
-        // scene renderers
-        SpriteRenderer bg, island, islandShadow, cannonShadow, cannon, ballR, reticle; readonly List<SpriteRenderer> dots = new List<SpriteRenderer>();
+        // scene objects: these live in the scene (made once by Monster Tower > 3. Add missing scene objects) and can be edited there.
+        // The code only swaps the world's pictures per level and places them for the screen size.
+        [Header("Scene objects")]
+        [SerializeField] SpriteRenderer bg; [SerializeField] SpriteRenderer island, islandShadow, cannonShadow, cannon, ballR, reticle;
+        [SerializeField] List<SpriteRenderer> dots = new List<SpriteRenderer>();
+        [Header("Layout (in 540x960 screen pixels)")]
+        [Tooltip("How far the cannon's mouth sits above the bottom of the screen")] public float cannonFromBottom = 175;
+        [Tooltip("Cannon width")] public float cannonWidth = 330;
+        [Tooltip("How far the island's top sits above the bottom of the screen")] public float groundFromBottom = 338;
+        [Tooltip("How much of the screen width the widest fortress may use")] [Range(0.5f, 1f)] public float fortressWidth = 0.96f;
         readonly List<Particle> parts = new List<Particle>(); readonly Stack<SpriteRenderer> pool = new Stack<SpriteRenderer>();
 
         class View { public SpriteRenderer sr; public Transform tr; public string state = "idle"; public float dizzy, pop = 0.5f, punch, flash, intro = 1; public string kind; public Vector3 baseScale = Vector3.one, basePos; }
@@ -37,17 +45,28 @@ namespace MonsterTower
             I = this;
             Application.targetFrameRate = 60;
             cam = Camera.main;
-            sfx = gameObject.AddComponent<Sfx>();
-            ui = gameObject.AddComponent<Ui>();
-            bg = NewSR("Background", -100);
-            islandShadow = NewSR("IslandShadow", -60); islandShadow.sprite = Art.Shadow;
-            island = NewSR("Island", -50);
+            sfx = GetComponent<Sfx>(); if (!sfx) sfx = gameObject.AddComponent<Sfx>();
+            ui = GetComponent<Ui>(); if (!ui) ui = gameObject.AddComponent<Ui>();
+            if (!bg) { Debug.LogWarning("[MT] Scene objects missing: run Monster Tower > 3. Add missing scene objects. Using temporary ones."); AddMissingSceneObjects(); }
             var fs = Resources.Load<Shader>("SpriteFlash"); if (fs) flashMat = new Material(fs); mpb = new MaterialPropertyBlock();
-            cannonShadow = NewSR("CannonShadow", 19990); cannonShadow.sprite = Art.Shadow;
-            cannon = NewSR("Cannon", 20000); cannon.sprite = Art.Get("world", "cannon"); if (flashMat) cannon.sharedMaterial = flashMat;
-            ballR = NewSR("Ball", 23000); ballR.sprite = Art.Get("fx", "ball");
-            reticle = NewSR("Reticle", 22000); reticle.sprite = Art.Reticle;
-            for (int i = 0; i < 13; i++) { var d = NewSR("AimDot", 21000); d.sprite = Art.Circle; dots.Add(d); }
+            if (flashMat) cannon.sharedMaterial = flashMat;
+        }
+
+        // Makes only the scene objects that are not there yet; never touches ones that exist. Used by the editor tool.
+        public void AddMissingSceneObjects()
+        {
+            SpriteRenderer Make(ref SpriteRenderer f, string name, int order, Sprite sp) { if (!f) { f = NewSR(name, order); f.sprite = sp; } return f; }
+            Make(ref bg, "Background", -100, Art.Get("world", "bg_candy"));
+            Make(ref islandShadow, "IslandShadow", -60, Art.Shadow);
+            Make(ref island, "Island", -50, Art.Get("world", "island_candy"));
+            Make(ref cannonShadow, "CannonShadow", 19990, Art.Shadow);
+            Make(ref cannon, "Cannon", 20000, Art.Get("world", "cannon"));
+            Make(ref ballR, "Ball", 23000, Art.Get("fx", "ball"));
+            Make(ref reticle, "Reticle", 22000, Art.Reticle);
+            dots.RemoveAll(d => !d);
+            if (dots.Count == 0) { var aim = new GameObject("AimDots").transform; aim.SetParent(transform, false); for (int i = 0; i < 13; i++) { var d = NewSR("AimDot" + (i + 1), 21000); d.transform.SetParent(aim, false); d.sprite = Art.Circle; dots.Add(d); } }
+            if (!GetComponent<Sfx>()) gameObject.AddComponent<Sfx>();
+            if (!GetComponent<Ui>()) gameObject.AddComponent<Ui>();
         }
 
         void Start()
@@ -191,11 +210,11 @@ namespace MonsterTower
         {
             W = Screen.width; H = Screen.height;
             GW = Mathf.Min(W, H * 0.62f); S = GW / 420f; cx = W / 2;
-            pivotY = H - 175 * S;                                      // the cannon's mouth: the cannon sits on the bottom edge, seen from behind
-            groundY = Mathf.Min(H * 0.6f, H - 338 * S);           // the tower stands mid-screen with open ground before the cannon
+            pivotY = H - cannonFromBottom * S;                                      // the cannon's mouth: the cannon sits on the bottom edge, seen from behind
+            groundY = Mathf.Min(H * 0.6f, H - groundFromBottom * S);           // the tower stands mid-screen with open ground before the cannon
             topY = 118 * S;
             float span = board.half * 2 + 0.4f;
-            cell = Mathf.Min(GW * 0.96f / span, (groundY - topY) / (board.rows + 0.6f), 80 * S);
+            cell = Mathf.Min(GW * fortressWidth / span, (groundY - topY) / (board.rows + 0.6f), 80 * S);
             cam.orthographic = true;
             cam.orthographicSize = H / (2 * cell);
             // world for the island, background and cannon
@@ -244,6 +263,9 @@ namespace MonsterTower
         void HandleInput()
         {
             if (ended || ui.Blocking) { pointerDown = false; return; }
+#if UNITY_EDITOR
+            if (debugAim.HasValue) { aim = debugAim; return; }
+#endif
             bool touch = Input.touchCount > 0;
             Vector2 pos; bool down, held, up;
             if (touch)
@@ -329,7 +351,11 @@ namespace MonsterTower
         public void Restart() => LoadLevel(lvIndex);
         public void Next() => LoadLevel(lvIndex + 1);
 #if UNITY_EDITOR
-        public bool DebugFire(int item) { var it = board.items[item]; if (!it.alive || it.off || it.rb == null) return false; var p = P(it.rb.position); Fire(p.x, p.y); return true; }
+        public bool DebugFire(int item) { var it = board.items[item]; if (!it.alive || it.off || it.rb == null) return false; var p = P(it.rb.position); debugAim = null; Fire(p.x, p.y); return true; }
+        Vector2? debugAim;
+        // aim like a player: the aim line sweeps from where it was to the target (k = 0..1)
+        public void DebugAim(int item, Vector2 from, float k) { var it = board.items[item]; if (it.rb == null) return; var p = P(it.rb.position); debugAim = Vector2.Lerp(from, p, Mathf.SmoothStep(0, 1, k)); }
+        public Vector2 DebugAimStart => new Vector2(cx + 60 * S, pivotY - 260 * S);
         public bool DebugEnded => ended;
         public bool DebugReady => ball == null && board.Settled;
         public int DebugLeft => board.MonstersLeft;
@@ -467,7 +493,7 @@ namespace MonsterTower
             if (cs)
             {
                 var m = Muzzle();
-                float w = Mathf.Min(W * 0.58f, 330 * S), h = w * cs.rect.height / cs.rect.width, len = 0.5f * h;
+                float w = Mathf.Min(W * 0.58f, cannonWidth * S), h = w * cs.rect.height / cs.rect.width, len = 0.5f * h;
                 float kx = cx, ky = pivotY + len + recoil * 16 * S, a = Mathf.Atan2(m.x - kx, ky - m.y);
                 Place(cannon, new Vector2(kx, ky), w, h);
                 if (cannonShadow.sprite) Place(cannonShadow, new Vector2(cx, pivotY + len + 0.44f * h), w * 1.12f, h * 0.2f);
