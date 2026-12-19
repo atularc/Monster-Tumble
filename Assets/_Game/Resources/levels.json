@@ -9,6 +9,14 @@
             "solution": "W0"
         },
         {
+            "codes": "P003 P203 W033 M041 M241",
+            "par": 1,
+            "balls": 3,
+            "world": "candy",
+            "tip": "Posts are tall and thin. Break one and everything on top comes down.",
+            "solution": "W0"
+        },
+        {
             "codes": "W001 W401 W015 M021 M221 M421",
             "par": 1,
             "balls": 3,
@@ -17,11 +25,11 @@
             "solution": "W0"
         },
         {
-            "codes": "W001 W501 W301 W016 M021 M221 M421",
+            "codes": "P003 P603 W037 M141 M341 M541",
             "par": 1,
             "balls": 3,
             "world": "candy",
-            "tip": "Not every block matters. Think before you shoot!",
+            "tip": "",
             "solution": "W0"
         },
         {
@@ -33,12 +41,12 @@
             "solution": "I0,I0"
         },
         {
-            "codes": "W201 W014 W321 W331 M021 M121",
-            "par": 2,
-            "balls": 4,
+            "codes": "W001 T011 P104 P304 P504 W701 M711 M721",
+            "par": 1,
+            "balls": 3,
             "world": "candy",
-            "tip": "Some blocks hold others down.",
-            "solution": "W2,W3"
+            "tip": "TNT doesn't break posts, it pushes them over.",
+            "solution": "T1"
         },
         {
             "codes": "W001 W101 W201 T011 W111 W211 M021 M121 M221",
@@ -49,44 +57,36 @@
             "solution": "T3"
         },
         {
-            "codes": "W101 W301 W015 T021 M121 M221 M421",
-            "par": 1,
-            "balls": 3,
+            "codes": "P003 P203 P403 W035 M041 M241 M441",
+            "par": 2,
+            "balls": 4,
             "world": "candy",
             "tip": "",
-            "solution": "W1"
+            "solution": "W0,W1"
         },
         {
-            "codes": "S001 W201 W401 W214 M221 M421",
-            "par": 1,
-            "balls": 3,
+            "codes": "W001 W301 W601 W017 S621 M021 M121",
+            "par": 2,
+            "balls": 4,
             "world": "candy",
-            "tip": "",
-            "solution": "W2"
+            "tip": "A see-saw. Take away what holds one end up.",
+            "solution": "W0,W1"
         },
         {
             "codes": "W201 W014 W321 W331 M021 M121 S501",
             "par": 2,
             "balls": 4,
-            "world": "candy",
+            "world": "meadow",
             "tip": "",
             "solution": "W2,W3"
         },
         {
-            "codes": "J001 X401 S015 M021 M221",
+            "codes": "P003 P203 P403 W035 P043 P443 W075 M081 M281 M481",
             "par": 1,
             "balls": 3,
             "world": "meadow",
-            "tip": "Jelly breaks in 1 hit. Steel never breaks.",
-            "solution": "J0"
-        },
-        {
-            "codes": "S001 B201 S013 M121",
-            "par": 1,
-            "balls": 3,
-            "world": "meadow",
-            "tip": "Barrels roll!",
-            "solution": "B1"
+            "tip": "",
+            "solution": "W4"
         },
         {
             "codes": "X001 J501 J301 W016 M021 M221 M521",
@@ -97,28 +97,28 @@
             "solution": "J1,J2"
         },
         {
+            "codes": "W001 T011 P104 P304 P504 P603 P803 W633 M641 M841",
+            "par": 1,
+            "balls": 3,
+            "world": "meadow",
+            "tip": "",
+            "solution": "T1"
+        },
+        {
+            "codes": "P004 P204 P404 P604 W047 M051 M251 M451 M651",
+            "par": 2,
+            "balls": 4,
+            "world": "meadow",
+            "tip": "",
+            "solution": "W0,W1"
+        },
+        {
             "codes": "I001 S201 W013 M021 M221 W401 W601 W414 M421 M621",
             "par": 3,
             "balls": 5,
             "world": "meadow",
             "tip": "",
             "solution": "W6,I0,I0"
-        },
-        {
-            "codes": "W001 T401 I201 W015 M021 M221",
-            "par": 3,
-            "balls": 5,
-            "world": "meadow",
-            "tip": "",
-            "solution": "W0,I2,I2"
-        },
-        {
-            "codes": "B001 W401 J201 W015 M021 M221 M421",
-            "par": 2,
-            "balls": 4,
-            "world": "meadow",
-            "tip": "",
-            "solution": "B0,J2"
         },
         {
             "codes": "I101 W013 W221 B401 I701 W414 W521 W621 W434 M021 M441 M641",
@@ -129,44 +129,52 @@
             "solution": "B3,W1"
         },
         {
-            "codes": "X001 J501 W301 W016 M121 M321 M521",
+            "codes": "W001 W401 W801 W019 S821 M021 M121 M221",
             "par": 2,
             "balls": 4,
             "world": "meadow",
             "tip": "",
-            "solution": "J1,W2"
+            "solution": "W0,W1"
         },
         {
-            "codes": "J001 W301 W014 S501 I801 W514 J621 I721 W534 M021 M321 M641 M841",
-            "par": 2,
-            "balls": 4,
+            "codes": "P003 P303 W034 P043 P343 W074 S181 M081 M281 M381",
+            "par": 1,
+            "balls": 3,
             "world": "sunset",
             "tip": "",
-            "solution": "W5,J0"
+            "solution": "W0"
         },
         {
-            "codes": "T001 W011 I021 I401 W313 W521 M031",
-            "par": 2,
-            "balls": 4,
-            "world": "sunset",
-            "tip": "",
-            "solution": "W1,T0"
-        },
-        {
-            "codes": "I001 T401 J201 W015 M021 M321",
+            "codes": "W001 T401 I201 W015 M021 M221",
             "par": 3,
             "balls": 5,
             "world": "sunset",
             "tip": "",
-            "solution": "I0,I0,J2"
+            "solution": "W0,I2,I2"
         },
         {
-            "codes": "T101 W013 W221 W231 J501 W511 W521 M021 M531",
+            "codes": "X001 T011 P104 P304 P504 I701 I711 M721 J801 M811",
+            "par": 1,
+            "balls": 3,
+            "world": "sunset",
+            "tip": "",
+            "solution": "T1"
+        },
+        {
+            "codes": "P003 P303 W034 S141 M041 M241 M341",
             "par": 3,
             "balls": 5,
             "world": "sunset",
             "tip": "",
-            "solution": "W5,W1,T0"
+            "solution": "S3,S3,W0"
+        },
+        {
+            "codes": "W001 T011 P104 P304 W501 S511 P603 P803 W633 M641 M741 M841",
+            "par": 1,
+            "balls": 3,
+            "world": "sunset",
+            "tip": "",
+            "solution": "W7"
         },
         {
             "codes": "I001 J301 W014 W501 T801 W514 X621 S721 W534 M121 M321 M541 M741",
@@ -183,14 +191,6 @@
             "world": "sunset",
             "tip": "",
             "solution": "W2,W3,I8,I8"
-        },
-        {
-            "codes": "I001 T301 W014 J501 I801 W514 X621 W721 W534 M021 M221 M541 M741",
-            "par": 3,
-            "balls": 5,
-            "world": "sunset",
-            "tip": "",
-            "solution": "I0,I0,W5"
         },
         {
             "codes": "J001 X011 W021 S301 T601 W314 S421 X521 W334 M031 M341 M541",

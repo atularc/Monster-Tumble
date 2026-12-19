@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace MonsterTower
@@ -15,6 +16,7 @@ namespace MonsterTower
         {
             public Item it; public string kind; public bool duck;
             public Transform root; public SpriteRenderer a, b, shadow; public SpriteRenderer[] orbit;
+            public UnityEngine.Rendering.SortingGroup group; public int rank;   // each monster sorts as one piece, ties broken by rank
             public float fade = 1;                              // face crossfade
             public float sq, sqV;                               // squash (-) / stretch (+), spring
             public float tilt, tiltV;                           // drawn lean in degrees, spring
@@ -24,6 +26,7 @@ namespace MonsterTower
             public float dizzy, startle, flash, seed;
             public float prevVy;
             public Sprite cur;                                  // the face being shown (a blink covers it briefly)
+            public float slip, slipDir;                          // lost its footing: slid onto its back
             public float nextBlink = 1 + Random.value * 3, blinkLeft, breathT;
             public float delay, drop = -1, dropV, fadeIn = 1;   // entrance: a short fade where it stands
             public bool falling, gone; public Vector2 fp, fv; public float fRot, fSpin, fT, trail;
@@ -46,12 +49,15 @@ namespace MonsterTower
                 if (flashMat) { m.a.sharedMaterial = flashMat; m.b.sharedMaterial = flashMat; }
                 m.orbit = new SpriteRenderer[3];
                 for (int i = 0; i < 3; i++) { m.orbit[i] = NewSR("dizzy", 0); m.orbit[i].transform.SetParent(m.root, false); m.orbit[i].sprite = Art.Get("fx", "star"); }
+                m.group = go.AddComponent<UnityEngine.Rendering.SortingGroup>();
+                m.shadow.sortingOrder = 0; m.a.sortingOrder = 1; m.b.sortingOrder = 2;
                 m.a.sprite = m.cur = Face(m, ""); m.breathT = Random.value * 10;
                 var p = it.rb.position;
                 if (fresh) m.delay = (p.y * 0.09f + p.x * 0.015f + 0.18f) * 0.38f + 0.12f; else m.drop = 0;
                 if (it.off) m.gone = true;
                 mons[it.id] = m;
             }
+            int r = 0; foreach (var m in mons.Values.OrderBy(x => x.it.rb.position.x)) m.rank = r++;
         }
 
         Sprite Face(Mon m, string f)
@@ -90,8 +96,8 @@ namespace MonsterTower
             float side = Mathf.Sign(it.rb.position.x - board.cols / 2f); if (side == 0) side = 1;
             if (Mathf.Abs(m.fv.x) < 0.6f) m.fv.x = side * 0.6f;
             // it turns only as fast as its body was turning, heading over the edge: heavy bodies turn slowly
-            float spin = Mathf.Clamp(it.rb.angularVelocity, -160, 160);
-            if (Mathf.Abs(spin) < 40) spin = -side * 60;
+            float spin = Mathf.Clamp(it.rb.angularVelocity, -260, 260);
+            if (Mathf.Abs(spin) < 90) spin = -side * 120;
             m.fSpin = spin; m.fRot = m.tilt;
         }
 
@@ -164,7 +170,15 @@ namespace MonsterTower
             // a character never rolls like a wheel: on a slope it leans with it (up to ~35°) and scrambles,
             // arms flailing; it only spins once it is actually falling off (see FallTick)
             float scramble = 0;
+            // losing its footing: once the surface under it slides away (or tips steeply) for a moment, it goes
+            // down onto its back, feet pointing downhill, and rides the slope helplessly until it stops
+            float slideV = Mathf.Abs(vel.x);
+            if (slideV > 1.4f || Mathf.Abs(ang) > 28) m.slip = Mathf.Min(1, m.slip + dt * 4.5f);
+            else if (vel.magnitude < 0.3f && Mathf.Abs(ang) < 10) m.slip = Mathf.Max(0, m.slip - dt * 1.6f);
+            if (m.slip > 0.05f && slideV > 0.5f) m.slipDir = Mathf.Sign(vel.x);
+            float onBack = -m.slipDir * 78 * Mathf.SmoothStep(0, 1, m.slip);   // feet swing downhill, head uphill
             float target = tipping || moving ? Mathf.Clamp(ang, -35, 35) + scramble : ang * 0.4f + lean + actWiggle;
+            target = Mathf.Lerp(target, Mathf.Clamp(ang, -35, 35) + onBack, Mathf.SmoothStep(0, 1, m.slip));
 
             float k = tipping || moving ? 420 : 120;
             m.tiltV += Mathf.DeltaAngle(m.tilt, target) * k * dt; m.tiltV *= Mathf.Exp(-(tipping ? 22 : 12) * dt); m.tilt += m.tiltV * dt;
@@ -193,22 +207,23 @@ namespace MonsterTower
             float tr = m.tilt * Mathf.Deg2Rad; var up = new Vector2(-Mathf.Sin(tr), Mathf.Cos(tr));
             float drawnH = spr.bounds.size.y * Mathf.Abs(sy);
             var centre = feet + up * (drawnH / 2);
-            int order = 100 + Mathf.RoundToInt(it.rb.position.y * 20) * 2 + 1;
+            // whole monster sorts as one piece: above the blocks of its row, and never tied with another monster
+            int order = RowOrder(Feet(m).y + 0.05f) + 10 + m.rank;
             bool overEdge = Mathf.Abs(it.rb.position.x - board.cols / 2f) > board.half - 0.05f && Feet(m).y < -0.05f;
             if (overEdge) order = -55;
+            m.group.sortingOrder = order;
             foreach (var sr in new[] { m.a, m.b })
             {
                 sr.transform.position = centre; sr.transform.rotation = Quaternion.Euler(0, 0, m.tilt);
-                sr.transform.localScale = new Vector3(sx, sy, 1); sr.sortingOrder = order;
+                sr.transform.localScale = new Vector3(sx, sy, 1);
             }
             m.fadeIn = Mathf.Min(1, m.fadeIn + dt / 0.25f);
-            m.b.sortingOrder = order + 1; m.b.color = new Color(1, 1, 1, (1 - m.fade) * m.fadeIn); m.b.enabled = m.fade < 1; m.a.color = new Color(1, 1, 1, m.fadeIn);
+            m.b.color = new Color(1, 1, 1, (1 - m.fade) * m.fadeIn); m.b.enabled = m.fade < 1; m.a.color = new Color(1, 1, 1, m.fadeIn);
             Look(m.a, m.flash, breath, sway); Look(m.b, m.flash, breath, sway);
 
             // contact shadow: grounds the monster, shrinks when it hops or drops in
             float air = Mathf.Clamp01((m.hop + dropOff) * 1.5f);
             m.shadow.enabled = !moving;
-            m.shadow.sortingOrder = order - 1;
             m.shadow.color = new Color(0.2f, 0.1f, 0.25f, 0.22f * (1 - air) * m.fadeIn);
             var fs = Feet(m); m.shadow.transform.position = fs + new Vector2(0, 0.02f);
             m.shadow.transform.rotation = Quaternion.Euler(0, 0, m.tilt);
@@ -224,7 +239,7 @@ namespace MonsterTower
                 o.transform.position = centre + up * (drawnH * 0.48f) + new Vector2(Mathf.Cos(a) * 0.36f, depth * 0.08f);
                 float s = (0.16f + depth * 0.04f) * dz; o.transform.localScale = Vector3.one * (s / o.sprite.bounds.size.x);
                 o.transform.rotation = Quaternion.Euler(0, 0, t * 200);
-                o.sortingOrder = order + (depth < 0 ? 2 : -2); o.color = new Color(1, 1, 1, dz);
+                o.sortingOrder = depth < 0 ? 3 : -1; o.color = new Color(1, 1, 1, dz);
             }
         }
 
@@ -267,16 +282,17 @@ namespace MonsterTower
             m.fT += dt;
             m.fv.y -= Cfg.Gravity * dt; m.fp += m.fv * dt;
             m.fRot += m.fSpin * dt;
-            m.fRot = Mathf.Clamp(m.fRot, -100, 100);                   // never ends up upside down
+            m.fSpin *= Mathf.Exp(-0.25f * dt);
             SetFace(m, "fall", dt);
             var spr = m.a.sprite; if (!spr) return;
             float sc = hgt / spr.bounds.size.y, sy = sc * (1 + m.sq), sx = sc * (1 - m.sq * 0.6f);
             foreach (var sr in new[] { m.a, m.b })
             {
                 sr.transform.position = m.fp; sr.transform.rotation = Quaternion.Euler(0, 0, m.fRot);
-                sr.transform.localScale = new Vector3(sx, sy, 1); sr.sortingOrder = -55;   // behind the island, in front of the sky
+                sr.transform.localScale = new Vector3(sx, sy, 1);
             }
-            m.b.sortingOrder = -54; m.a.color = Color.white; m.b.color = new Color(1, 1, 1, 1 - m.fade); m.b.enabled = m.fade < 1;
+            m.group.sortingOrder = -55;   // behind the island, in front of the sky
+            m.a.color = Color.white; m.b.color = new Color(1, 1, 1, 1 - m.fade); m.b.enabled = m.fade < 1;
             Look(m.a, 0, 0, 0); Look(m.b, 0, 0, 0);
             m.shadow.enabled = false; foreach (var o in m.orbit) o.enabled = false;
             // gone once it has dropped out of the bottom of the picture

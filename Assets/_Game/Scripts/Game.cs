@@ -43,10 +43,10 @@ namespace MonsterTower
             islandShadow = NewSR("IslandShadow", -60); islandShadow.sprite = Art.Shadow;
             island = NewSR("Island", -50);
             var fs = Resources.Load<Shader>("SpriteFlash"); if (fs) flashMat = new Material(fs); mpb = new MaterialPropertyBlock();
-            cannon = NewSR("Cannon", 200); cannon.sprite = Art.Get("world", "cannon"); if (flashMat) cannon.sharedMaterial = flashMat;
-            ballR = NewSR("Ball", 230); ballR.sprite = Art.Get("fx", "ball");
-            reticle = NewSR("Reticle", 220); reticle.sprite = Art.Reticle;
-            for (int i = 0; i < 13; i++) { var d = NewSR("AimDot", 210); d.sprite = Art.Circle; dots.Add(d); }
+            cannon = NewSR("Cannon", 20000); cannon.sprite = Art.Get("world", "cannon"); if (flashMat) cannon.sharedMaterial = flashMat;
+            ballR = NewSR("Ball", 23000); ballR.sprite = Art.Get("fx", "ball");
+            reticle = NewSR("Reticle", 22000); reticle.sprite = Art.Reticle;
+            for (int i = 0; i < 13; i++) { var d = NewSR("AimDot", 21000); d.sprite = Art.Circle; dots.Add(d); }
         }
 
         void Start()
@@ -55,6 +55,8 @@ namespace MonsterTower
             int last = PlayerPrefs.GetInt("mt_lv", 0);
             LoadLevel(Mathf.Clamp(last, 0, Levels.All.Length - 1));
         }
+
+        static int RowOrder(float y) => 1000 + Mathf.RoundToInt(y * 10) * 20;
 
         SpriteRenderer NewSR(string name, int order)
         {
@@ -141,7 +143,13 @@ namespace MonsterTower
             if (!sp) return;
             float w = it.t == 'B' ? 1.04f : it.w * 1.05f, h = it.t == 'B' ? 1.04f : it.h * 1.13f;
             float yOff = it.t == 'B' ? 0 : -it.h / 2 - it.h * 0.02f + h / 2;
-            if (it.gw > 1 && sp.border.x > 0)
+            if (it.vert && sp.border.x > 0)
+            {
+                // a post is the plank stood on end: drawn along its length, turned upright
+                v.sr.drawMode = SpriteDrawMode.Sliced; v.sr.size = new Vector2(it.h * 1.03f, it.w * 1.35f); v.tr.localScale = Vector3.one;
+                v.tr.localRotation = Quaternion.Euler(0, 0, 90); yOff = 0;
+            }
+            else if (it.gw > 1 && sp.border.x > 0)
             {
                 v.sr.drawMode = SpriteDrawMode.Sliced; v.sr.size = new Vector2(w, h); v.tr.localScale = Vector3.one;
             }
@@ -425,7 +433,8 @@ namespace MonsterTower
             {
                 if (!it.alive || !views.TryGetValue(it.id, out var v) || !v.tr) continue;
                 float pop = 1 - v.pop * v.pop, punch = 1 + v.punch * 0.08f;
-                int order = (it.off ? 0 : 100) + Mathf.RoundToInt(it.rb.position.y * 20) * 2 + (Cfg.Living(it.t) ? 1 : 0);
+                // draw order by height in 0.1-cell rows, 20 slots a row: blocks take slot 0, monsters slots 10+ (see Monsters.cs)
+                int order = it.off ? -80 : RowOrder(it.rb.position.y);
                 v.sr.sortingOrder = order;
                 // blocks simply fade in, one after another: no bouncing or growing
                 float ik = Mathf.Clamp01(v.intro), grow = 1;
@@ -487,7 +496,7 @@ namespace MonsterTower
 
 
         // ---------------- particles (pixels, like the prototype) ----------------
-        SpriteRenderer GetSR() { var sr = pool.Count > 0 ? pool.Pop() : NewSR("fx", 240); sr.enabled = true; return sr; }
+        SpriteRenderer GetSR() { var sr = pool.Count > 0 ? pool.Pop() : NewSR("fx", 24000); sr.enabled = true; return sr; }
         void Add(Particle q) => parts.Add(q);
         void Chips(float x, float y, float w, Color[] cols, int n)
         {
@@ -521,6 +530,7 @@ namespace MonsterTower
                 shardCache[sp.name] = parts;
             }
             float bw = (it.t == 'B' ? 1.04f : it.w * 1.05f) * cell, bh = (it.t == 'B' ? 1.04f : it.h * 1.13f) * cell, rot = it.rb.rotation * Mathf.Deg2Rad;
+            if (it.vert) { bw = it.h * 1.03f * cell; bh = it.w * 1.35f * cell; rot += Mathf.PI / 2; }   // a post: the plank turned upright
             for (int j = 0; j < rows; j++) for (int i = 0; i < cols; i++)
             {
                 float ox = ((i + 0.5f) / cols - 0.5f) * bw, oy = -((j + 0.5f) / rows - 0.5f) * bh;

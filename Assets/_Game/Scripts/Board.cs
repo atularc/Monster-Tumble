@@ -21,11 +21,11 @@ namespace MonsterTower
         public static bool Shatters(char t) => t == 'W' || t == 'I' || t == 'J' || t == 'B';
     }
 
-    public struct ItemDef { public int id; public char t; public int x, y, w; }
+    public struct ItemDef { public int id; public char t; public int x, y, w; public bool vert; }   // vert: a wooden post w cells tall
 
     public class Item
     {
-        public int id; public char t; public int gw; public float w, h;
+        public int id; public char t; public int gw; public float w, h; public bool vert;
         public bool alive = true, off; public int hits;
         public Rigidbody2D rb; public Collider2D col; public GameObject go;
         public float prevVy;
@@ -68,7 +68,8 @@ namespace MonsterTower
             for (int i = 0; i < parts.Length; i++)
             {
                 var c = parts[i];
-                list.Add(new ItemDef { id = i, t = c[0], x = c[1] - '0', y = c[2] - '0', w = c[3] - '0' });
+                bool post = c[0] == 'P';   // P = an upright wooden post: column, row, height
+                list.Add(new ItemDef { id = i, t = post ? 'W' : c[0], x = c[1] - '0', y = c[2] - '0', w = c[3] - '0', vert = post });
             }
             return list;
         }
@@ -87,7 +88,7 @@ namespace MonsterTower
             this.codes = codes;
             SetupPhysics();
             var defs = Parse(codes);
-            foreach (var d in defs) { cols = Mathf.Max(cols, d.x + d.w); rows = Mathf.Max(rows, d.y + 1); }
+            foreach (var d in defs) { cols = Mathf.Max(cols, d.x + (d.vert ? 1 : d.w)); rows = Mathf.Max(rows, d.y + (d.vert ? d.w : 1)); }
             half = cols / 2f + Cfg.IslandMargin;
             scene = NewWorld();
             phys = scene.GetPhysicsScene2D();
@@ -112,10 +113,10 @@ namespace MonsterTower
         Item Build(ItemDef d)
         {
             bool living = Cfg.Living(d.t);
-            float w = living ? 0.86f : d.w - 0.03f, h = living ? 0.96f : 0.995f;
+            float w = living ? 0.86f : d.vert ? 0.42f : d.w - 0.03f, h = living ? 0.96f : d.vert ? d.w - 0.03f : 0.995f;
             var go = new GameObject(d.t.ToString() + d.id);
             go.transform.SetParent(root.transform, false);
-            go.transform.position = new Vector2(d.x + d.w / 2f, d.y + h / 2f + (living ? 0f : 0.0025f));
+            go.transform.position = new Vector2(d.x + (d.vert ? 0.5f : d.w / 2f), d.y + h / 2f + (living ? 0f : 0.0025f));
             var rb = go.AddComponent<Rigidbody2D>();
             rb.sleepMode = RigidbodySleepMode2D.StartAsleep;
             rb.useAutoMass = true;
@@ -135,7 +136,7 @@ namespace MonsterTower
             else { var bc = go.AddComponent<BoxCollider2D>(); bc.size = new Vector2(w, h); col = bc; }
             col.density = Cfg.Density(d.t);
             col.sharedMaterial = Mat(d.t);
-            return new Item { id = d.id, t = d.t, gw = d.w, w = w, h = h, rb = rb, col = col, go = go };
+            return new Item { id = d.id, t = d.t, gw = d.w, w = w, h = h, rb = rb, col = col, go = go, vert = d.vert };
         }
 
         public void WakeAll() { foreach (var it in items) if (it.alive) it.rb.WakeUp(); still = 0; }
@@ -222,14 +223,22 @@ namespace MonsterTower
             {
                 if (!it.alive) continue;
                 var p = it.rb.position; var d = p - c; float dist = d.magnitude;
-                if (dist > Cfg.BlastRadius + it.gw / 2f) continue;
+                int ext = it.gw; var at = p;
+                if (it.vert)
+                {
+                    // a post: measure to the nearest point along its length, and it is only one cell across
+                    var axis = (Vector2)(Quaternion.Euler(0, 0, it.rb.rotation) * Vector3.up);
+                    float along = Mathf.Clamp(Vector2.Dot(c - p, axis), -it.h / 2, it.h / 2);
+                    at = p + axis * along; d = at - c; dist = d.magnitude; ext = 1;
+                }
+                if (dist > Cfg.BlastRadius + ext / 2f) continue;
                 if (it.t == 'T') { if (!pending.Exists(q => q.it == it)) pending.Add((it, time + 0.12f)); continue; }
-                if (Cfg.Shatters(it.t) && dist < Cfg.BlastShatter + (it.gw - 1) / 2f) { Remove(it, "blast"); continue; }
-                float k = Mathf.Max(0, 1 - dist / (Cfg.BlastRadius + it.gw / 2f));
+                if (Cfg.Shatters(it.t) && !it.vert && dist < Cfg.BlastShatter + (ext - 1) / 2f) { Remove(it, "blast"); continue; }
+                float k = Mathf.Max(0, 1 - dist / (Cfg.BlastRadius + ext / 2f));
                 var n = dist > 0.01f ? d / dist : Vector2.up;
                 float m = it.rb.mass;
                 it.rb.WakeUp();
-                it.rb.AddForceAtPosition(new Vector2(n.x * Cfg.BlastSpeed * k * m, (n.y * Cfg.BlastSpeed * k + Cfg.BlastLift * k) * m), p, ForceMode2D.Impulse);
+                it.rb.AddForceAtPosition(new Vector2(n.x * Cfg.BlastSpeed * k * m, (n.y * Cfg.BlastSpeed * k + Cfg.BlastLift * k) * m), at, ForceMode2D.Impulse);   // a post is pushed where the blast reaches it, so it tips
                 // fixed spin per item: the same shot always gives the same result
                 float ang = ((it.id * 37 % 11) / 10f - 0.5f) * 2 * k * m;
                 if (it.rb.inertia > 0) it.rb.angularVelocity += ang / it.rb.inertia * Mathf.Rad2Deg;
