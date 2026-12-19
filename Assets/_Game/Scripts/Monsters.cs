@@ -26,7 +26,7 @@ namespace MonsterTower
             public float dizzy, startle, flash, seed;
             public float prevVy;
             public Sprite cur;                                  // the face being shown (a blink covers it briefly)
-            public float slip, slipDir;                          // lost its footing: slid onto its back
+            public float slip, slipDir, air;                          // lost its footing: slid onto its back
             public float nextBlink = 1 + Random.value * 3, blinkLeft, breathT;
             public float delay, drop = -1, dropV, fadeIn = 1;   // entrance: a short fade where it stands
             public bool falling, gone; public Vector2 fp, fv; public float fRot, fSpin, fT, trail;
@@ -179,8 +179,12 @@ namespace MonsterTower
             float onBack = -m.slipDir * 78 * Mathf.SmoothStep(0, 1, m.slip);   // feet swing downhill, head uphill
             float target = tipping || moving ? Mathf.Clamp(ang, -35, 35) + scramble : ang * 0.4f + lean + actWiggle;
             target = Mathf.Lerp(target, Mathf.Clamp(ang, -35, 35) + onBack, Mathf.SmoothStep(0, 1, m.slip));
+            // thrown through the air (catapult, blast): nothing under it, so it tumbles with its body's real spin
+            bool inAir = !it.col.IsTouchingLayers() && vel.magnitude > 1.5f;
+            m.air = inAir ? Mathf.Min(1, m.air + dt * 8) : Mathf.Max(0, m.air - dt * 3);
+            if (m.air > 0.5f) target = it.rb.rotation;
 
-            float k = tipping || moving ? 420 : 120;
+            float k = m.air > 0.5f ? 900 : tipping || moving ? 420 : 120;
             m.tiltV += Mathf.DeltaAngle(m.tilt, target) * k * dt; m.tiltV *= Mathf.Exp(-(tipping ? 22 : 12) * dt); m.tilt += m.tiltV * dt;
 
             // ---- blinking: only with a calm face; every few seconds, sometimes twice in a row ----

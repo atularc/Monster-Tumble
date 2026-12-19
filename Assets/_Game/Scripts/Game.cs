@@ -23,7 +23,7 @@ namespace MonsterTower
         readonly Stack<(Board.Snap[] snap, int balls, int shots)> undo = new Stack<(Board.Snap[], int, int)>();
 
         // scene renderers
-        SpriteRenderer bg, island, islandShadow, cannon, ballR, reticle; readonly List<SpriteRenderer> dots = new List<SpriteRenderer>();
+        SpriteRenderer bg, island, islandShadow, cannonShadow, cannon, ballR, reticle; readonly List<SpriteRenderer> dots = new List<SpriteRenderer>();
         readonly List<Particle> parts = new List<Particle>(); readonly Stack<SpriteRenderer> pool = new Stack<SpriteRenderer>();
 
         class View { public SpriteRenderer sr; public Transform tr; public string state = "idle"; public float dizzy, pop = 0.5f, punch, flash, intro = 1; public string kind; public Vector3 baseScale = Vector3.one, basePos; }
@@ -43,6 +43,7 @@ namespace MonsterTower
             islandShadow = NewSR("IslandShadow", -60); islandShadow.sprite = Art.Shadow;
             island = NewSR("Island", -50);
             var fs = Resources.Load<Shader>("SpriteFlash"); if (fs) flashMat = new Material(fs); mpb = new MaterialPropertyBlock();
+            cannonShadow = NewSR("CannonShadow", 19990); cannonShadow.sprite = Art.Shadow;
             cannon = NewSR("Cannon", 20000); cannon.sprite = Art.Get("world", "cannon"); if (flashMat) cannon.sharedMaterial = flashMat;
             ballR = NewSR("Ball", 23000); ballR.sprite = Art.Get("fx", "ball");
             reticle = NewSR("Reticle", 22000); reticle.sprite = Art.Reticle;
@@ -54,6 +55,12 @@ namespace MonsterTower
             ui.Build(this);
             int last = PlayerPrefs.GetInt("mt_lv", 0);
             LoadLevel(Mathf.Clamp(last, 0, Levels.All.Length - 1));
+        }
+
+        [ContextMenu("Clear Prefrs")]
+        public void ClearPrefs()
+        {
+            PlayerPrefs.DeleteAll();
         }
 
         static int RowOrder(float y) => 1000 + Mathf.RoundToInt(y * 10) * 20;
@@ -185,10 +192,10 @@ namespace MonsterTower
             W = Screen.width; H = Screen.height;
             GW = Mathf.Min(W, H * 0.62f); S = GW / 420f; cx = W / 2;
             pivotY = H - 175 * S;                                      // the cannon's mouth: the cannon sits on the bottom edge, seen from behind
-            groundY = Mathf.Min(H * 0.6f, pivotY - 140 * S);           // the tower stands mid-screen with open ground before the cannon
+            groundY = Mathf.Min(H * 0.6f, H - 338 * S);           // the tower stands mid-screen with open ground before the cannon
             topY = 118 * S;
             float span = board.half * 2 + 0.4f;
-            cell = Mathf.Min(GW * 0.86f / span, (groundY - topY) / (board.rows + 0.6f), 80 * S);
+            cell = Mathf.Min(GW * 0.96f / span, (groundY - topY) / (board.rows + 0.6f), 80 * S);
             cam.orthographic = true;
             cam.orthographicSize = H / (2 * cell);
             // world for the island, background and cannon
@@ -208,6 +215,9 @@ namespace MonsterTower
                 island.transform.localScale = new Vector3(w / isl.bounds.size.x, h / isl.bounds.size.y, 1);
             }
             islandShadow.color = new Color(th.shadow.r, th.shadow.g, th.shadow.b, 0.3f);
+            // the cannon stands in the world: a soft shadow on the ground and a touch of the world's light
+            cannonShadow.color = new Color(th.shadow.r * 0.5f, th.shadow.g * 0.5f, th.shadow.b * 0.5f, 0.55f);
+            cannon.color = Color.Lerp(Color.white, Color.Lerp(th.shadow, Color.white, 0.55f), 0.22f);
             islandShadow.transform.position = new Vector3(board.cols / 2f, Cfg.Ground, 0);
             islandShadow.transform.localScale = new Vector3(board.half * 2 * 1.05f / Art.Shadow.bounds.size.x, 0.5f / Art.Shadow.bounds.size.y, 1);
         }
@@ -319,7 +329,10 @@ namespace MonsterTower
         public void Restart() => LoadLevel(lvIndex);
         public void Next() => LoadLevel(lvIndex + 1);
 #if UNITY_EDITOR
-        public void DebugFire(int item) { var p = P(board.items[item].rb.position); Fire(p.x, p.y); }
+        public bool DebugFire(int item) { var it = board.items[item]; if (!it.alive || it.off || it.rb == null) return false; var p = P(it.rb.position); Fire(p.x, p.y); return true; }
+        public bool DebugEnded => ended;
+        public bool DebugReady => ball == null && board.Settled;
+        public int DebugLeft => board.MonstersLeft;
 #endif
         public bool CanUndo => undo.Count > 0 && ball == null;
 
@@ -454,9 +467,10 @@ namespace MonsterTower
             if (cs)
             {
                 var m = Muzzle();
-                float w = Mathf.Min(W * 0.58f, 330 * S), h = w * cs.rect.height / cs.rect.width, len = (0.78f - 0.075f) * h;
+                float w = Mathf.Min(W * 0.58f, 330 * S), h = w * cs.rect.height / cs.rect.width, len = 0.5f * h;
                 float kx = cx, ky = pivotY + len + recoil * 16 * S, a = Mathf.Atan2(m.x - kx, ky - m.y);
                 Place(cannon, new Vector2(kx, ky), w, h);
+                if (cannonShadow.sprite) Place(cannonShadow, new Vector2(cx, pivotY + len + 0.44f * h), w * 1.12f, h * 0.2f);
                 cannon.transform.rotation = Quaternion.Euler(0, 0, -a * Mathf.Rad2Deg);
                 // kick: the barrel squashes on firing and springs back
                 float kick = 0;   // the cannon recoils back, it doesn't squash

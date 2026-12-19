@@ -17,15 +17,23 @@
             "solution": "W0"
         },
         {
-            "codes": "W001 W401 W015 M021 M221 M421",
+            "codes": "P002 W301 X311 P502 W026 P132 P432 W154 M161 M331",
             "par": 1,
             "balls": 3,
             "world": "candy",
-            "tip": "Monsters can't be hurt. Break what holds them up.",
-            "solution": "W0"
+            "tip": "Big forts: find the piece that holds the monsters up.",
+            "solution": "W4"
         },
         {
-            "codes": "P003 P603 W037 M141 M341 M541",
+            "codes": "S001 W011 J401 S411 W025 P032 W431 J441 W055 M161 M261 M331",
+            "par": 1,
+            "balls": 3,
+            "world": "candy",
+            "tip": "",
+            "solution": "W1"
+        },
+        {
+            "codes": "W001 W011 S401 S411 I501 X511 W026 P032 P332 P532 W056 S361 M161 M561",
             "par": 1,
             "balls": 3,
             "world": "candy",
@@ -33,55 +41,55 @@
             "solution": "W0"
         },
         {
-            "codes": "I001 S201 W013 M021 M221",
-            "par": 2,
-            "balls": 4,
-            "world": "candy",
-            "tip": "Ice takes 2 hits. Stone takes 3.",
-            "solution": "I0,I0"
-        },
-        {
-            "codes": "W001 T011 P104 P304 P504 W701 M711 M721",
+            "codes": "P002 W201 W211 S501 J511 W026 I131 J141 P432 W154 M361 M231 M461 M261 M161",
             "par": 1,
             "balls": 3,
-            "world": "candy",
-            "tip": "TNT doesn't break posts, it pushes them over.",
-            "solution": "T1"
-        },
-        {
-            "codes": "W001 W101 W201 T011 W111 W211 M021 M121 M221",
-            "par": 1,
-            "balls": 3,
-            "world": "candy",
-            "tip": "TNT blasts everything near it.",
-            "solution": "T3"
-        },
-        {
-            "codes": "P003 P203 P403 W035 M041 M241 M441",
-            "par": 2,
-            "balls": 4,
             "world": "candy",
             "tip": "",
-            "solution": "W0,W1"
+            "solution": "J4"
         },
         {
-            "codes": "W001 W301 W601 W017 S621 M021 M121",
-            "par": 2,
-            "balls": 4,
+            "codes": "P002 W301 W311 W501 X511 W026 J031 I041 W431 W441 S531 J541 W056 M361 M161 M561",
+            "par": 1,
+            "balls": 3,
             "world": "candy",
-            "tip": "A see-saw. Take away what holds one end up.",
-            "solution": "W0,W1"
+            "tip": "",
+            "solution": "W0"
         },
         {
-            "codes": "W201 W014 W321 W331 M021 M121 S501",
+            "codes": "P002 X201 W211 X501 S511 W701 W711 W028 P032 W431 W441 P632 W057 M161 M561 M061 M131",
+            "par": 1,
+            "balls": 3,
+            "world": "candy",
+            "tip": "",
+            "solution": "W8"
+        },
+        {
+            "codes": "P002 J301 S311 P502 W026 P132 I431 S441 W154 S161 J171 I361 I371 W183 M291 M261",
+            "par": 1,
+            "balls": 3,
+            "world": "candy",
+            "tip": "",
+            "solution": "W0"
+        },
+        {
+            "codes": "W001 I011 I201 W211 P602 W027 W031 I041 P432 P632 W057 S461 M661 M131",
             "par": 2,
             "balls": 4,
             "world": "meadow",
             "tip": "",
-            "solution": "W2,W3"
+            "solution": "W4,W10"
         },
         {
-            "codes": "P003 P203 P403 W035 P043 P443 W075 M081 M281 M481",
+            "codes": "W001 S011 S201 J211 W401 W411 W025 J031 S041 W331 I341 W054 M261 M131 M161",
+            "par": 2,
+            "balls": 4,
+            "world": "meadow",
+            "tip": "",
+            "solution": "J7,W0"
+        },
+        {
+            "codes": "W001 I011 W201 W211 P502 W022 W224 W031 W041 P232 X431 S441 W055 I161 X171 W461 W471 W184 M391 M361",
             "par": 1,
             "balls": 3,
             "world": "meadow",
@@ -89,116 +97,108 @@
             "solution": "W4"
         },
         {
-            "codes": "X001 J501 J301 W016 M021 M221 M521",
-            "par": 2,
-            "balls": 4,
-            "world": "meadow",
-            "tip": "",
-            "solution": "J1,J2"
-        },
-        {
-            "codes": "W001 T011 P104 P304 P504 P603 P803 W633 M641 M841",
+            "codes": "W001 W011 S201 W211 I401 W411 W025 W031 W041 S431 W441 W055 P062 S261 J271 P462 W085 M491 M391 M191",
             "par": 1,
             "balls": 3,
             "world": "meadow",
             "tip": "",
-            "solution": "T1"
+            "solution": "W5"
         },
         {
-            "codes": "P004 P204 P404 P604 W047 M051 M251 M451 M651",
-            "par": 2,
-            "balls": 4,
-            "world": "meadow",
-            "tip": "",
-            "solution": "W0,W1"
-        },
-        {
-            "codes": "I001 S201 W013 M021 M221 W401 W601 W414 M421 M621",
-            "par": 3,
-            "balls": 5,
-            "world": "meadow",
-            "tip": "",
-            "solution": "W6,I0,I0"
-        },
-        {
-            "codes": "I101 W013 W221 B401 I701 W414 W521 W621 W434 M021 M441 M641",
-            "par": 2,
-            "balls": 4,
-            "world": "meadow",
-            "tip": "",
-            "solution": "B3,W1"
-        },
-        {
-            "codes": "W001 W401 W801 W019 S821 M021 M121 M221",
-            "par": 2,
-            "balls": 4,
-            "world": "meadow",
-            "tip": "",
-            "solution": "W0,W1"
-        },
-        {
-            "codes": "P003 P303 W034 P043 P343 W074 S181 M081 M281 M381",
+            "codes": "P002 J201 X211 W401 W411 W601 W611 W027 J131 W141 S331 S341 X631 S641 W153 W453 T261 W271 P662 W285 M391 M691",
             "par": 1,
             "balls": 3,
-            "world": "sunset",
-            "tip": "",
-            "solution": "W0"
-        },
-        {
-            "codes": "W001 T401 I201 W015 M021 M221",
-            "par": 3,
-            "balls": 5,
-            "world": "sunset",
-            "tip": "",
-            "solution": "W0,I2,I2"
-        },
-        {
-            "codes": "X001 T011 P104 P304 P504 I701 I711 M721 J801 M811",
-            "par": 1,
-            "balls": 3,
-            "world": "sunset",
-            "tip": "",
-            "solution": "T1"
-        },
-        {
-            "codes": "P003 P303 W034 S141 M041 M241 M341",
-            "par": 3,
-            "balls": 5,
-            "world": "sunset",
-            "tip": "",
-            "solution": "S3,S3,W0"
-        },
-        {
-            "codes": "W001 T011 P104 P304 W501 S511 P603 P803 W633 M641 M741 M841",
-            "par": 1,
-            "balls": 3,
-            "world": "sunset",
+            "world": "meadow",
             "tip": "",
             "solution": "W7"
         },
         {
-            "codes": "I001 J301 W014 W501 T801 W514 X621 S721 W534 M121 M321 M541 M741",
+            "codes": "X001 W011 P302 P502 P702 W024 W424 P032 W431 I441 W731 S741 W058 P162 S561 X571 P662 W186 M691 M491 M391 M591",
+            "par": 1,
+            "balls": 3,
+            "world": "meadow",
+            "tip": "",
+            "solution": "W1"
+        },
+        {
+            "codes": "W001 W011 S401 W411 J601 W611 W027 J131 W141 S331 W341 X631 S641 W152 W354 P262 P462 J661 W671 W285 M491 M691 M291",
+            "par": 1,
+            "balls": 3,
+            "world": "meadow",
+            "tip": "",
+            "solution": "W0"
+        },
+        {
+            "codes": "X001 J011 X301 S311 P602 P702 W024 W424 P032 W231 I241 S631 W641 W731 T741 W058 S461 M661 M361",
+            "par": 2,
+            "balls": 4,
+            "world": "meadow",
+            "tip": "",
+            "solution": "W6,J1"
+        },
+        {
+            "codes": "W001 W011 W201 W211 W401 X411 I601 W611 W023 W324 P032 J231 I241 W531 I541 W631 J641 W057 S361 M261 M131",
+            "par": 2,
+            "balls": 4,
+            "world": "sunset",
+            "tip": "",
+            "solution": "W9,W0"
+        },
+        {
+            "codes": "I001 S011 W301 I311 W501 W511 P802 W024 W425 X131 J141 W431 J441 S631 W641 J831 W841 W158 S361 S461 M161 M731 M261",
             "par": 3,
             "balls": 5,
             "world": "sunset",
             "tip": "",
-            "solution": "I0,I0,W3"
+            "solution": "W4,W7,W6"
         },
         {
-            "codes": "W201 W014 W321 W331 M021 M121 W601 W514 I521 M721 M821",
-            "par": 4,
-            "balls": 6,
+            "codes": "P002 W201 J211 W401 W411 W601 W611 W801 W811 W029 S031 X041 X231 W241 J531 J541 W831 W841 W059 T261 S661 M861 M461",
+            "par": 2,
+            "balls": 4,
             "world": "sunset",
             "tip": "",
-            "solution": "W2,W3,I8,I8"
+            "solution": "W0,W1"
         },
         {
-            "codes": "J001 X011 W021 S301 T601 W314 S421 X521 W334 M031 M341 M541",
-            "par": 4,
-            "balls": 6,
+            "codes": "P002 P402 I701 W711 W028 S031 W041 W431 W441 T631 X641 W053 W354 S061 S071 P362 X661 W671 W087 S491 M591 M191 M131",
+            "par": 2,
+            "balls": 4,
             "world": "sunset",
             "tip": "",
-            "solution": "W2,S3,S3,S3"
+            "solution": "W12,W0"
+        },
+        {
+            "codes": "W001 W011 I401 W411 P602 W027 P032 S331 W341 W631 W641 W057 P162 W461 W471 X661 J671 W186 S391 S491 M191 M261 M291 M561",
+            "par": 2,
+            "balls": 4,
+            "world": "sunset",
+            "tip": "",
+            "solution": "W0,W11"
+        },
+        {
+            "codes": "W001 S011 W201 J211 P402 S701 I711 P902 W029 W031 W041 P232 J631 W641 W831 W841 W059 T061 T071 P462 P762 W082 W286 M191 M591 M291",
+            "par": 2,
+            "balls": 4,
+            "world": "sunset",
+            "tip": "",
+            "solution": "W0,W2"
+        },
+        {
+            "codes": "S001 W011 P402 W601 W611 J901 T911 W023 W327 W131 W141 P432 W631 S641 S831 W841 S931 W941 W159 P162 X561 X571 S761 J771 W961 S971 W189 T691 M191 M261",
+            "par": 2,
+            "balls": 4,
+            "world": "sunset",
+            "tip": "",
+            "solution": "W1,W11"
+        },
+        {
+            "codes": "W001 W011 X201 W211 X401 W411 W601 W611 P702 W024 W424 W031 W041 W231 W241 W531 I541 I731 W741 W058 M461 M761 M631",
+            "par": 2,
+            "balls": 4,
+            "world": "sunset",
+            "tip": "",
+            "solution": "W8,W7"
         }
     ]
 }
