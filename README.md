@@ -64,7 +64,7 @@ The game is portrait. On wide screens (desktop, CrazyGames' player, a sideways p
 │   ├── Assets/WebGLTemplates/    Web page template (loading screen, portrait column)
 │   ├── Build/Web/                Release web build (any static host, e.g. Vercel)
 │   └── Build/CrazyGames/         CrazyGames upload files (.br)
-├── monster-tower-art/            Art pipeline
+├── ArtPipeline/            Art pipeline
 │   ├── tools/                    Image generation, cut-out, logo and cover scripts
 │   ├── raw/                      Raw renders (sources for every sprite)
 │   ├── hud/                      Logo, HUD and button work
@@ -74,8 +74,8 @@ The game is portrait. On wide screens (desktop, CrazyGames' player, a sideways p
 
 ## Building
 
-1. Open `MonsterTower/` in **Unity 6000.3.17f1** with the Web build module installed.
-2. Build with the project's editor tool, `MonsterTower.EditorTools.Setup.BuildWeb()`. It applies the player settings (Brotli, no splash screen, the `Monster` web template) and writes to `MonsterTower/Build/Web`.
+1. Open the repo root in **Unity 6000.3.17f1** with the Web build module installed.
+2. Build with the project's editor tool, `MonsterTower.EditorTools.Setup.BuildWeb()`. It applies the player settings (Brotli, no splash screen, the `Monster` web template) and writes to `Build/Web`.
 
 Settings that matter:
 
@@ -85,15 +85,15 @@ Settings that matter:
 
 ## Deploying
 
-**Vercel / any static host.** Upload the contents of `MonsterTower/Build/Web`.
+**Vercel / any static host.** Upload the contents of `Build/Web`.
 
 **CrazyGames.**
-- Upload the `MonsterTower/Build/CrazyGames` files as the `Build` folder. This build is made with decompression fallback off, so the files are plain `.br`.
+- Upload the `Build/CrazyGames` files as the `Build` folder. This build is made with decompression fallback off, so the files are plain `.br`.
 - Answer the form:
   - Progress save: *PlayerPrefs*
   - Mobile: supported
   - Orientation: portrait or both
-- Covers and preview videos are in [`marketing/crazygames`](Marketing/CrazyGames):
+- Covers and preview videos are in [`Marketing/CrazyGames`](Marketing/CrazyGames):
 
 | File | Size |
 |---|---|
@@ -111,7 +111,7 @@ Settings that matter:
 
 ## Art pipeline
 
-The art was rendered locally with ComfyUI (Qwen-Image), then cut out and sized by the scripts in `monster-tower-art/tools`:
+The art was rendered locally with ComfyUI (Qwen-Image), then cut out and sized by the scripts in `ArtPipeline/tools`:
 
 - `gen.py <jobs.json>` renders the jobs in a JSON file into `raw/`. It waits for an idle queue and skips files that already exist.
 - `process.py` cuts renders off their backdrop and fits them to the sizes the game draws.
