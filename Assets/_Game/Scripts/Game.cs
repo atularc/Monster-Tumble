@@ -74,6 +74,8 @@ namespace MonsterTower
             ui.Build(this);
             int last = PlayerPrefs.GetInt("mt_lv", 0);
             LoadLevel(Mathf.Clamp(last, 0, Levels.All.Length - 1));
+            ui.Loading(1.6f, null);   // game opens on the loading screen; the level is ready underneath
+            Qa.MaybeStart();          // test mode only when the address has ?stress
         }
 
         [ContextMenu("Clear Prefrs")]
@@ -105,12 +107,67 @@ namespace MonsterTower
             board = Hook(new Board(LV.codes, transform));
             undo.Clear();
             BuildViews(true); BuildMons(true); cheer = false;
-            balls = LV.balls; shotsFired = 0; ball = null; aim = null; ended = false; sinceShot = 9; offThisShot = 0; laughT = 0;
+            lastAim = null; touchAiming = false; pointerDown = false;
+            balls = LV.balls; shotsFired = 0; ball = null; aim = null; ended = false; lostOut = false; sinceShot = 9; offThisShot = 0; laughT = 0;
             ClearParticles();
             Layout();
             ui.HideEnd(); ui.Refresh(lvIndex, board.MonstersLeft, balls, LV.balls);
-            ui.Coach(LV.tip); ui.Intro(lvIndex + 1, LV.world);
+            ui.Intro(lvIndex + 1, LV.world);
+            Tutorial();
         }
+
+        // ---------------- tutorial ----------------
+        int tutStep; float cardDelay = -1; string cardKey;
+        static bool Seen(string k) => PlayerPrefs.GetInt("mt_t_" + k, 0) == 1;
+        static void MarkSeen(string k) { PlayerPrefs.SetInt("mt_t_" + k, 1); PlayerPrefs.Save(); }
+        static readonly (string key, string art, string title, string text)[] BlockInfo =
+        {
+            ("W", "wood", "Wood", "Breaks in 1 hit."),
+            ("P", "plank", "Post", "Tall and thin. Break it or tip it, and what stands on it falls."),
+            ("I", "ice", "Ice", "Slippery. Takes 2 hits."),
+            ("S", "stone", "Stone", "Heavy and tough. Takes 3 hits."),
+            ("T", "tnt", "TNT", "Explodes and blasts things away."),
+            ("X", "steel", "Steel", "Unbreakable. Balls bounce off it."),
+            ("J", "jelly", "Jelly", "Soft and wobbly. Breaks in 1 hit."),
+            ("B", "barrel", "Barrel", "Rolls away when knocked loose."),
+        };
+        void Tutorial()
+        {
+            tutStep = 0; cardDelay = -1; ui.TutorialPointer(false, Vector2.zero);
+            string tip = LV.tip;
+            if (lvIndex == 0 && !Seen("aim"))
+            {
+                tutStep = 1;
+                tip = "Shoot the BLOCKS, not the monsters. Drag anywhere to aim, let go to fire!";
+                MarkSeen("card_W");          // level 1 teaches wood itself
+            }
+            else if (lvIndex == 1 && !Seen("plan")) { tip = "This one needs 2 shots. Look first: which blocks hold the monsters up?"; MarkSeen("plan"); }
+            else if (!Seen("undo") && lvIndex >= 2) { tip = "Wasted a shot? Undo takes it back."; MarkSeen("undo"); }
+            ui.Coach(tip);
+            // the first block type in this level that the player hasn't met yet gets a card
+            foreach (var b in BlockInfo)
+            {
+                bool here = false;
+                foreach (var it in board.items) if (it.t != 'M' && (b.key == "P" ? it.vert && it.t == 'W' : it.t.ToString() == b.key && !(it.vert && it.t == 'W'))) { here = true; break; }
+                if (here && !Seen("card_" + b.key)) { cardKey = b.key; cardDelay = 1.2f; break; }   // after the level banner
+            }
+        }
+        void TutorialTick(float dt)
+        {
+            if (cardDelay >= 0 && (cardDelay -= dt) < 0)
+                foreach (var b in BlockInfo) if (b.key == cardKey) { ui.BlockCard(Art.Get("blocks", b.art), b.title, b.text, b.key == "P"); MarkSeen("card_" + b.key); }
+            if (tutStep == 1)
+            {
+                bool show = ball == null && !ended && !ui.Blocking;
+                Vector2 tgt = Vector2.zero;
+                if (show) { var sol = LV.solution.Split(','); var it = board.items[int.Parse(sol[0].Substring(1))]; if (it.alive && !it.off && it.rb) tgt = P(it.rb.position); else show = false; }
+                ui.TutorialPointer(show, tgt);
+            }
+        }
+        void TutorialFired() { if (tutStep == 1) { tutStep = 2; ui.TutorialPointer(false, Vector2.zero); } ui.HideCard(); }
+        void TutorialBounce() { if (!Seen("monhit")) { ui.Coach("Balls bounce off monsters. Hit the blocks under them!"); MarkSeen("monhit"); } }
+        void TutorialWon() { if (lvIndex == 0) MarkSeen("aim"); }
+        public static void ResetTutorial() { foreach (var k in new[] { "aim", "plan", "undo", "monhit" }) PlayerPrefs.DeleteKey("mt_t_" + k); foreach (var b in BlockInfo) PlayerPrefs.DeleteKey("mt_t_card_" + b.key); }
 
         Board Hook(Board b)
         {
@@ -175,7 +232,7 @@ namespace MonsterTower
                 v.sr.drawMode = SpriteDrawMode.Sliced; v.sr.size = new Vector2(it.h * 1.03f, it.w * 1.35f); v.tr.localScale = Vector3.one;
                 v.tr.localRotation = Quaternion.Euler(0, 0, 90); yOff = 0;
             }
-            else if (it.gw > 1 && sp.border.x > 0)
+            else if (it.Long && sp.border.x > 0)
             {
                 v.sr.drawMode = SpriteDrawMode.Sliced; v.sr.size = new Vector2(w, h); v.tr.localScale = Vector3.one;
             }
@@ -206,9 +263,27 @@ namespace MonsterTower
         }
 
         // ---------------- layout ----------------
+        // The game is portrait. On a wider screen (CrazyGames' player, a desktop, a phone on its side) it draws into a centred
+        // portrait strip and a second camera paints dark bars at the sides, so nothing ever stretches. W/H are the strip's size.
+        public const float MaxAspect = 0.62f;
+        public static float ViewX, ViewW, ViewH;     // the strip in screen pixels
+        int screenW, screenH; Camera barsCam;
         void Layout()
         {
-            W = Screen.width; H = Screen.height;
+            screenW = Screen.width; screenH = Screen.height;
+            float vw = Mathf.Min(screenW, Mathf.Round(screenH * MaxAspect)), vx = Mathf.Floor((screenW - vw) / 2);
+            cam.rect = new Rect(vx / screenW, 0, vw / screenW, 1);
+            if (!barsCam && vx > 0)
+            {
+                barsCam = new GameObject("SideBars").AddComponent<Camera>();
+                barsCam.depth = cam.depth - 1; barsCam.cullingMask = 0; barsCam.clearFlags = CameraClearFlags.SolidColor;
+                barsCam.backgroundColor = new Color32(0x1b, 0x1a, 0x3a, 0xff); barsCam.orthographic = true;
+            }
+            if (barsCam) barsCam.enabled = vx > 0;
+            ViewX = vx; ViewW = vw; ViewH = screenH;
+            Qa.Report($"layout screen={screenW}x{screenH} strip x={vx} w={vw} camPx={cam.pixelRect}");
+            ui.FitTo(cam);
+            W = vw; H = screenH;
             GW = Mathf.Min(W, H * 0.62f); S = GW / 420f; cx = W / 2;
             pivotY = H - cannonFromBottom * S;                                      // the cannon's mouth: the cannon sits on the bottom edge, seen from behind
             groundY = Mathf.Min(H * 0.6f, H - groundFromBottom * S);           // the tower stands mid-screen with open ground before the cannon
@@ -233,7 +308,7 @@ namespace MonsterTower
                 island.transform.position = new Vector3(board.cols / 2f, th.top * h - h / 2, 0);
                 island.transform.localScale = new Vector3(w / isl.bounds.size.x, h / isl.bounds.size.y, 1);
             }
-            islandShadow.color = new Color(th.shadow.r, th.shadow.g, th.shadow.b, 0.3f);
+            islandShadow.color = new Color(th.shadow.r, th.shadow.g, th.shadow.b, th.noShadow ? 0 : 0.3f);   // a cliff rises from below: no floating shadow
             // the cannon stands in the world: a soft shadow on the ground and a touch of the world's light
             cannonShadow.color = new Color(th.shadow.r * 0.5f, th.shadow.g * 0.5f, th.shadow.b * 0.5f, 0.55f);
             cannon.color = Color.Lerp(Color.white, Color.Lerp(th.shadow, Color.white, 0.55f), 0.22f);
@@ -241,11 +316,14 @@ namespace MonsterTower
             islandShadow.transform.localScale = new Vector3(board.half * 2 * 1.05f / Art.Shadow.bounds.size.x, 0.5f / Art.Shadow.bounds.size.y, 1);
         }
 
-        struct ThemeInfo { public float hz, top, span; public Color shadow; }
+        struct ThemeInfo { public float hz, top, span; public Color shadow; public bool noShadow; }
         static ThemeInfo Theme(string w) => w switch
         {
             "meadow" => new ThemeInfo { hz = 0.5f, top = 0.2f, span = 0.9f, shadow = Art.C("#1e5a1e") },
             "sunset" => new ThemeInfo { hz = 0.5f, top = 0.2f, span = 0.9f, shadow = Art.C("#6e3c14") },
+            "canyon" => new ThemeInfo { hz = 0.42f, top = 0.13f, span = 0.9f, shadow = Art.C("#5a2a3c"), noShadow = true },
+            "snow" => new ThemeInfo { hz = 0.42f, top = 0.097f, span = 0.92f, shadow = Art.C("#1e3c5a"), noShadow = true },
+            "cliffs" => new ThemeInfo { hz = 0.42f, top = 0.075f, span = 0.92f, shadow = Art.C("#1e2a50"), noShadow = true },
             _ => new ThemeInfo { hz = 0.5f, top = 0.2f, span = 0.9f, shadow = Art.C("#783c6e") },
         };
 
@@ -262,36 +340,80 @@ namespace MonsterTower
         // ---------------- input: aim anywhere, release to fire ----------------
         void HandleInput()
         {
-            if (ended || ui.Blocking) { pointerDown = false; return; }
+            if (ended || ui.Blocking) { pointerDown = false; if (touchAiming) { touchAiming = false; aimFinger = -1; aim = null; } ui.AimCancel(false, false); return; }
 #if UNITY_EDITOR
             if (debugAim.HasValue) { aim = debugAim; return; }
 #endif
-            bool touch = Input.touchCount > 0;
-            Vector2 pos; bool down, held, up;
-            if (touch)
+            bool touch = Input.touchCount > 0 || touchAiming || TestTouch.HasValue;
+            if (touch) { TouchInput(); return; }
+            Vector2 pos = Input.mousePosition; pos.x -= ViewX; bool down = Input.GetMouseButtonDown(0), up = Input.GetMouseButtonUp(0);
+            if (down && EventSystem.current && EventSystem.current.IsPointerOverGameObject()) return;
+            float px = pos.x, py = H - pos.y;
+            if (down) { if (py < 70 * S) return; pointerDown = true; ui.AudioUnlock(); }
+            // mouse: the target follows the cursor (it never covers the view); release fires, release in the cancel strip or press Esc / right button to cancel
+            if (pointerDown && (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1))) { pointerDown = false; aim = null; ui.AimCancel(false, false); return; }
+            bool canHover = Application.platform != RuntimePlatform.Android && Application.platform != RuntimePlatform.IPhonePlayer && !Input.touchSupported;
+            if (pointerDown || canHover) aim = ClampAim(new Vector2(px, py));
+            bool inCancel = pointerDown && py > H - CancelStrip * S;
+            ui.AimCancel(pointerDown, inCancel);
+            if (up && pointerDown)
             {
-                var tc = Input.GetTouch(0); pos = tc.position;
-                down = tc.phase == TouchPhase.Began; up = tc.phase == TouchPhase.Ended || tc.phase == TouchPhase.Canceled; held = !up;
-                if (down && EventSystem.current && EventSystem.current.IsPointerOverGameObject(tc.fingerId)) return;
+                pointerDown = false; ui.AimCancel(false, false);
+                if (!inCancel && balls > 0 && ball == null && aim.HasValue) { lastAim = aim; Fire(aim.Value.x, aim.Value.y); }
+            }
+            if (pos.y > H || pos.y < 0 || pos.x < 0 || pos.x > W) { if (!pointerDown) aim = null; }
+        }
+
+        // ---------------- touch: aim like a trackpad ----------------
+        // The finger can be anywhere (usually low, near the thumb), and the target moves with it, so the finger never covers
+        // what you are aiming at. The target starts where you last aimed. Let go to fire; slide down into the strip at the
+        // bottom edge (or just tap) to cancel.
+        const float AimGain = 1.35f, CancelStrip = 96;
+        public static Touch? TestTouch;   // editor tests feed a simulated finger here
+        bool touchAiming, cancelArmed; int aimFinger = -1; Vector2 touchStart, touchLast; float touchTime, touchMoved; Vector2? lastAim;
+        void TouchInput()
+        {
+            Touch? cur = null;
+            var all = new List<Touch>(); for (int i = 0; i < Input.touchCount; i++) all.Add(Input.GetTouch(i));
+            if (TestTouch.HasValue) all.Add(TestTouch.Value);
+            foreach (var tc in all) if (!touchAiming ? tc.phase == TouchPhase.Began : tc.fingerId == aimFinger) { cur = tc; break; }
+            if (!cur.HasValue)
+            {
+                if (touchAiming) { touchAiming = false; aimFinger = -1; aim = null; ui.AimCancel(false, false); }   // finger lost: no shot
+                return;
+            }
+            var t0 = cur.Value; var pos = new Vector2(t0.position.x - ViewX, H - t0.position.y);
+            if (!touchAiming)
+            {
+                if (EventSystem.current && EventSystem.current.IsPointerOverGameObject(t0.fingerId)) return;   // buttons
+                if (pos.y < 70 * S) return;
+                touchAiming = true; aimFinger = t0.fingerId; touchStart = touchLast = pos; touchTime = 0; touchMoved = 0; ui.AudioUnlock();
+                cancelArmed = pos.y <= H - CancelStrip * S;      // a touch that starts in the strip arms it once it leaves
+                aim = ClampAim(lastAim ?? DefaultAim());
             }
             else
             {
-                pos = Input.mousePosition; down = Input.GetMouseButtonDown(0); held = Input.GetMouseButton(0); up = Input.GetMouseButtonUp(0);
-                if (down && EventSystem.current && EventSystem.current.IsPointerOverGameObject()) return;
+                var d = pos - touchLast; touchLast = pos; touchTime += Time.unscaledDeltaTime; touchMoved += d.magnitude;
+                if (aim.HasValue && pos.y <= H - CancelStrip * S) aim = ClampAim(aim.Value + d * AimGain);   // the target holds still while the finger is in the cancel strip
+                if (pos.y <= H - CancelStrip * S) cancelArmed = true;
             }
-            float px = pos.x, py = H - pos.y;
-            if (down) { if (py < 70 * S) return; pointerDown = true; ui.AudioUnlock(); }
-            if (pointerDown || (!touch && Application.platform != RuntimePlatform.Android && Application.platform != RuntimePlatform.IPhonePlayer && !Input.touchSupported))
+            bool inCancel = cancelArmed && pos.y > H - CancelStrip * S;
+            ui.AimCancel(true, inCancel);
+            if (t0.phase == TouchPhase.Ended || t0.phase == TouchPhase.Canceled)
             {
-                if (pointerDown || held || !touch) aim = new Vector2(px, Mathf.Min(py - (touch ? 70 * S : 0), pivotY - 50 * S));
+                bool tap = touchTime < 0.22f && touchMoved < 12 * S;
+                touchAiming = false; aimFinger = -1; ui.AimCancel(false, false);
+                if (!inCancel && !tap && t0.phase == TouchPhase.Ended && balls > 0 && ball == null && aim.HasValue) { lastAim = aim; Fire(aim.Value.x, aim.Value.y); }
+                aim = null;
             }
-            if (up && pointerDown)
-            {
-                pointerDown = false;
-                if (balls > 0 && ball == null && aim.HasValue) Fire(aim.Value.x, aim.Value.y);
-                if (touch) aim = null;
-            }
-            if (!touch && pos.y > H || pos.y < 0 || pos.x < 0 || pos.x > W) { if (!pointerDown) aim = null; }
+        }
+        Vector2 ClampAim(Vector2 a) => new Vector2(Mathf.Clamp(a.x, 14 * S, W - 14 * S), Mathf.Clamp(a.y, 150 * S, pivotY - 50 * S));
+        Vector2 DefaultAim()
+        {
+            // the middle of what is standing, a natural first target
+            float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue; int n = 0;
+            foreach (var it in board.items) { if (!it.alive || it.off || it.rb == null) continue; var p = P(it.rb.position); x0 = Mathf.Min(x0, p.x); x1 = Mathf.Max(x1, p.x); y0 = Mathf.Min(y0, p.y); y1 = Mathf.Max(y1, p.y); n++; }
+            return n > 0 ? new Vector2((x0 + x1) * 0.5f, (y0 + y1) * 0.5f) : new Vector2(W * 0.5f, H * 0.42f);
         }
 
         Vector2 Muzzle() { float sn = Mathf.Sin(cannonAng); return new Vector2(cx + sn * 95 * S, pivotY + Mathf.Abs(sn) * 8 * S + recoil * 16 * S); }
@@ -307,7 +429,7 @@ namespace MonsterTower
             Puffs(m.x, m.y - 10 * S, 5, new Color(1, 1, 1, 0.9f), 13 * S);
             for (int i = 0; i < 6; i++) { float a = -Mathf.PI / 2 + (Random.value - 0.5f) * 1.6f, sp = (160 + Random.value * 200) * S; Add(new Particle { sr = GetSR(), k = Spark, x = m.x, y = m.y, vx = Mathf.Cos(a) * sp, vy = Mathf.Sin(a) * sp, life = 0.25f, max = 0.25f, c = Art.C("#ffe27a"), size = 4 * S }); }
             Puffs(m.x, m.y, 6, Color.white, 10 * S);
-            sfx.Play("fire"); ui.Coach(""); MonsBrace();
+            sfx.Play("fire"); ui.Coach(""); MonsBrace(); TutorialFired();
         }
 
         void LandBall()
@@ -323,7 +445,7 @@ namespace MonsterTower
                 sfx.Play(r.kind == ShotKind.Clang ? "clang" : "bonk"); StarsBurst(ball.x1, ball.y1);
                 if (v != null) { v.punch = 1; v.flash = 0.7f; }
                 if (Cfg.Living(r.it.t)) MonBonk(r.it, Wd(ball.x0, ball.y0).x);
-                if (r.kind == ShotKind.Bounce) { laughT = 1.3f; sfx.Later("laugh", 0.2f); }
+                if (r.kind == ShotKind.Bounce) { laughT = 1.3f; sfx.Later("laugh", 0.2f); if (Cfg.Living(r.it.t)) TutorialBounce(); }
                 ball.bounce = true; ball.miss = true; ball.t = 0; ball.dur = 0.55f; ball.vx = (ball.x1 < cx ? -1 : 1) * 160 * S; ball.vy = -260 * S; ball.x = ball.x1; ball.y = ball.y1;
                 return;
             }
@@ -345,29 +467,38 @@ namespace MonsterTower
             var u = undo.Pop();
             board = Hook(Board.Restore(board, u.snap, transform));
             BuildViews(false); BuildMons(false); cheer = false;
-            balls = u.balls; shotsFired = u.shots; ended = false; sinceShot = 9; offThisShot = 0; ClearParticles();
+            balls = u.balls; shotsFired = u.shots; ended = false; lostOut = false; sinceShot = 9; offThisShot = 0; ClearParticles();
             ui.HideEnd(); ui.Refresh(lvIndex, board.MonstersLeft, balls, LV.balls);
         }
         public void Restart() => LoadLevel(lvIndex);
-        public void Next() => LoadLevel(lvIndex + 1);
-#if UNITY_EDITOR
+        public void Next() => ui.Loading(0.9f, () => LoadLevel(lvIndex + 1));
+        // test hooks: used by the editor tools and by the ?stress test mode in builds
         public bool DebugFire(int item) { var it = board.items[item]; if (!it.alive || it.off || it.rb == null) return false; var p = P(it.rb.position); debugAim = null; Fire(p.x, p.y); return true; }
         Vector2? debugAim;
         // aim like a player: the aim line sweeps from where it was to the target (k = 0..1)
         public void DebugAim(int item, Vector2 from, float k) { var it = board.items[item]; if (it.rb == null) return; var p = P(it.rb.position); debugAim = Vector2.Lerp(from, p, Mathf.SmoothStep(0, 1, k)); }
         public Vector2 DebugAimStart => new Vector2(cx + 60 * S, pivotY - 260 * S);
         public bool DebugEnded => ended;
+        public int QaBalls => balls;
+        // a random standing block, TNT half the time when there is one (for the ?stress test mode)
+        public int QaTarget(System.Random r)
+        {
+            var all = new List<int>(); var tnt = new List<int>();
+            for (int i = 0; i < board.items.Count; i++) { var it = board.items[i]; if (!it.alive || it.off || it.rb == null || Cfg.Living(it.t)) continue; all.Add(i); if (it.t == 'T') tnt.Add(i); }
+            if (all.Count == 0) return -1;
+            return tnt.Count > 0 && r.Next(2) == 0 ? tnt[r.Next(tnt.Count)] : all[r.Next(all.Count)];
+        }
         public bool DebugReady => ball == null && board.Settled;
         public int DebugLeft => board.MonstersLeft;
-#endif
         public bool CanUndo => undo.Count > 0 && ball == null;
 
         // ---------------- loop ----------------
         void Update()
         {
             if (board == null) return;
-            if (Screen.width != (int)W || Screen.height != (int)H) Layout();
+            if (Screen.width != screenW || Screen.height != screenH) Layout();
             float dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
+            TutorialTick(dt);
             HandleInput();
             Step(dt);
             Draw();
@@ -418,6 +549,7 @@ namespace MonsterTower
 
         void CheckEnd()
         {
+            if (ended && lostOut && board.MonstersLeft == 0 && !board.DuckLost) { ended = false; lostOut = false; cheer = false; }   // a late faller turns the loss into a win
             if (ended || ball != null || sinceShot < 0.3f) return;
             int left = board.MonstersLeft;
             // the remaining monsters are calm: none of them moving, no block near them flying about
@@ -426,12 +558,12 @@ namespace MonsterTower
             {
                 if (!it.alive || it.off) continue;
                 float v = it.rb.linearVelocity.magnitude, w = Mathf.Abs(it.rb.angularVelocity);
-                if (it.t == 'M' ? v > 0.25f || w > 25 : v > 1.5f) { calm = false; break; }
+                if (it.t == 'M' ? v > 0.6f || w > 90 : v > 1.5f) { calm = false; break; }   // a gentle wobble in place is calm
             }
             calmT = calm ? calmT + Time.deltaTime : 0;
             // a win shows a beat after the last monster drops (blocks may still be rocking: that doesn't matter);
             // the out-of-balls loss waits until the remaining monsters are clearly staying put, at most 4 s
-            bool ready = left == 0 ? sinceOff > 0.5f : board.Settled || calmT > 0.6f || sinceShot > 4f;
+            bool ready = left == 0 ? sinceOff > 0.5f : board.Settled || calmT > 0.35f || sinceShot > 2.5f;
             if (!ready) return;
             if (offThisShot >= 2)
             {
@@ -444,17 +576,27 @@ namespace MonsterTower
             {
                 int used = shotsFired, stars = used <= LV.par ? 3 : used == LV.par + 1 ? 2 : 1;
                 if (stars > StarsOf(lvIndex)) PlayerPrefs.SetInt("mt_s" + lvIndex, stars);
+                TutorialWon();
                 PlayerPrefs.Save();
                 End(true, stars == 3 ? "Perfect topple!" : "Toppled!", used + (used == 1 ? " ball" : " balls") + " used. Best: " + LV.par + ".", stars);
                 return;
             }
-            if (balls == 0 && shotsFired > 0) End(false, "Out of balls", left + (left == 1 ? " monster is" : " monsters are") + " still on the island.", 0);
+            if (balls == 0 && shotsFired > 0) { lostOut = true; End(false, "Out of balls", left + (left == 1 ? " monster is" : " monsters are") + " still on the island.", 0); }
         }
+        bool lostOut;
+
+        System.Collections.IEnumerator Later(float s, System.Action a) { yield return new WaitForSecondsRealtime(s); a(); }
 
         void End(bool win, string title, string text, int stars)
         {
             ended = true; aim = null;
-            ui.ShowEnd(win, title, text, stars, lvIndex + 1 < LevelCount);
+            if (win && lvIndex == LevelCount - 1)
+            {
+                // the last level: the big congratulations screen instead of the usual card
+                int total = 0; for (int i = 0; i < LevelCount; i++) total += Mathf.Max(StarsOf(i), i == lvIndex ? stars : 0);
+                StartCoroutine(Later(1.1f, () => ui.ShowFinale(LevelCount, total)));
+            }
+            else ui.ShowEnd(win, title, text, stars, lvIndex + 1 < LevelCount);
             if (win) { sfx.Later("win", 0.35f); Confetti(); } else { sfx.Later("lose", 0.3f); cheer = true; }
         }
 
@@ -562,12 +704,13 @@ namespace MonsterTower
         {
             var sp = v.sr.sprite; if (!sp) return;
             int cols = it.gw > 1 ? 4 : 2, rows = 2;
-            if (!shardCache.TryGetValue(sp.name, out var parts))
+            string key = sp.name + "#" + cols;   // the same picture breaks into 4 or 8 pieces depending on block width
+            if (!shardCache.TryGetValue(key, out var parts) || parts.Length != cols * rows)
             {
                 parts = new Sprite[cols * rows]; var rc = sp.rect;
                 for (int j = 0; j < rows; j++) for (int i = 0; i < cols; i++)
                     parts[j * cols + i] = Sprite.Create(sp.texture, new Rect(rc.x + rc.width * i / cols, rc.y + rc.height * j / rows, rc.width / cols, rc.height / rows), new Vector2(0.5f, 0.5f), sp.pixelsPerUnit);
-                shardCache[sp.name] = parts;
+                shardCache[key] = parts;
             }
             float bw = (it.t == 'B' ? 1.04f : it.w * 1.05f) * cell, bh = (it.t == 'B' ? 1.04f : it.h * 1.13f) * cell, rot = it.rb.rotation * Mathf.Deg2Rad;
             if (it.vert) { bw = it.h * 1.03f * cell; bh = it.w * 1.35f * cell; rot += Mathf.PI / 2; }   // a post: the plank turned upright

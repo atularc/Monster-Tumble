@@ -36,13 +36,15 @@ namespace MonsterTower
         {
             string n = it.t switch
             {
-                'W' => it.gw > 1 ? "plank" : "wood",
-                'S' => it.hits >= 2 ? "stone_crack2" : it.hits == 1 ? "stone_crack1" : "stone",
-                'I' => it.hits > 0 ? "ice_crack" : "ice",
-                'T' => "tnt", 'X' => "steel", 'J' => "jelly", 'B' => "barrel", _ => "wood"
+                'W' => it.Long ? "plank" : "wood",
+                'S' => it.Long ? (it.hits >= 2 ? "stone_bar_crack2" : it.hits == 1 ? "stone_bar_crack1" : "stone_bar") : it.hits >= 2 ? "stone_crack2" : it.hits == 1 ? "stone_crack1" : "stone",
+                'I' => it.Long ? (it.hits > 0 ? "ice_bar_crack" : "ice_bar") : it.hits > 0 ? "ice_crack" : "ice",
+                'T' => "tnt", 'X' => it.Long ? "steel_bar" : "steel", 'J' => "jelly", 'B' => "barrel", _ => "wood"
             };
             var s = Get("blocks", n);
+            if (!s && n.Contains("_bar")) s = Get("blocks", n.Substring(0, n.IndexOf("_bar") + 4));                 // no cracked bar art: the plain bar
             if (!s && n.Contains("crack")) s = Get("blocks", n.StartsWith("stone") ? "stone" : "ice");
+            if (!s && n.EndsWith("_bar")) s = Get("blocks", n.Substring(0, n.Length - 4));                          // no bar art at all: the block
             return s;
         }
         public static Color[] Chips(char t) => t switch

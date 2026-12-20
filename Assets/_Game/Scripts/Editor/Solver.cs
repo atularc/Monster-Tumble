@@ -25,7 +25,7 @@ namespace MonsterTower.EditorTools
                 var best = Solve(L.codes, Mathf.Max(L.par + 2, 4));
                 string line = $"L{i + 1}: old {L.solution} (par {L.par}) start drift {start:F3} {mover} -> " + (best == null ? "NO SOLUTION" : string.Join(",", best.Select(id => Tag(L.codes, id))) + " par " + best.Count);
                 log.AppendLine(line); Debug.Log("[MT] " + line);
-                if (best != null) { L.solution = string.Join(",", best.Select(id => Tag(L.codes, id))); L.par = best.Count; L.balls = Mathf.Max(3, L.par + 2); }
+                if (best != null) { L.solution = string.Join(",", best.Select(id => Tag(L.codes, id))); L.par = best.Count; L.balls = L.par + 1; }
             }
             System.IO.File.WriteAllText(Path, JsonUtility.ToJson(list, true));
             System.IO.File.WriteAllText("Logs/solver.txt", log.ToString());
@@ -67,6 +67,7 @@ namespace MonsterTower.EditorTools
         }
 
         // 1 = win, 0 = not yet, -1 = lost (duck fell) or invalid shot. alive = targets left afterwards.
+        public static float LastSpin;   // longest a monster spun on the spot in the last Play
         public static int Play(string codes, List<int> shots, out List<int> targets, int history = 0, int flight = 0, int pre = 0)
         {
             for (int h = 0; h < history; h++) { var d = new Board(codes); for (int s = 0; s < 3 + h * 7; s++) d.Tick(); d.Dispose(); }
@@ -90,7 +91,7 @@ namespace MonsterTower.EditorTools
                 foreach (var it in b.items) if (it.alive && !it.off && it.t != 'M' && it.t != 'F' && it.t != 'X' && it.rb.position.y > -0.5f) targets.Add(it.id);
                 return 0;
             }
-            finally { b.Dispose(); }
+            finally { LastSpin = b.worstSpin; b.Dispose(); }
         }
 
         // like Play, and also how many monsters and other pieces are still on the island afterwards

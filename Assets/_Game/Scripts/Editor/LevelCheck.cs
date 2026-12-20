@@ -32,6 +32,8 @@ namespace MonsterTower.EditorTools
             float drift = Solver.StartDrift(L.codes, out string mover);
             if (drift > 0.1f) return $"moves at start ({mover} drifts {drift:F3})";
             int r = Solver.Play(L.codes, L.solution.Split(',').Select(s => int.Parse(s.Substring(1))).ToList(), out _);
+            float spin = Solver.LastSpin;
+            if (spin > 0.5f) return $"a monster spins on the spot for {spin:F1}s";
             ok = r == 1 && Solver.Robust(L.codes, L.solution.Split(',').Select(s => int.Parse(s.Substring(1))).ToList());
             return (ok ? "solution " + L.solution + " wins" : r < 0 ? "solution " + L.solution + " loses the duck" : "solution " + L.solution + " leaves monsters") + $" (start drift {drift:F3})";
         }

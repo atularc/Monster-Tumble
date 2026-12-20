@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -9,7 +10,8 @@ namespace MonsterTower
     // Units: 1 world unit = 1 grid cell. Y up. The island's top surface is y = 0.
     public static class Cfg
     {
-        public const float Gravity = 30f, FallLine = -0.6f, Ground = -1.9f, KillLine = -9f, IslandMargin = 0.15f, Stumble = 0.16f;
+        public const float Gravity = 30f, FallLine = -0.6f, Ground = -1.9f, KillLine = -9f, IslandMargin = 0.05f;
+        public const float MonW = 0.96f, MonH = 1.04f;   // a monster's body is its whole drawn silhouette
         public const float BlastRadius = 1.75f, BlastSpeed = 10f, BlastLift = 3.5f, BlastShatter = 1.15f;
         public const float Step = 1f / 60f;
 
@@ -21,14 +23,15 @@ namespace MonsterTower
         public static bool Shatters(char t) => t == 'W' || t == 'I' || t == 'J' || t == 'B';
     }
 
-    public struct ItemDef { public int id; public char t; public int x, y, w; public bool vert; }   // vert: a wooden post w cells tall
+    public struct ItemDef { public int id; public char t; public int x, y, w; public bool vert; public bool free; public float fx, fy, fw, fh; }   // vert: a post w cells tall; free: any size, "T:x,y,w,h" in cells (x,y = bottom left)
 
     public class Item
     {
-        public int id; public char t; public int gw; public float w, h; public bool vert;
+        public int id; public char t; public int gw; public float w, h; public bool vert, free;
+        public bool Long => free ? Mathf.Max(w, h) > Mathf.Min(w, h) * 1.5f : gw > 1 || vert;   // drawn with the long art (plank, bars)
         public bool alive = true, off; public int hits;
         public Rigidbody2D rb; public Collider2D col; public GameObject go;
-        public float prevVy;
+        public float prevVy, spinT;
         public Vector2 Pos => rb.position;
         public float Angle => rb.rotation * Mathf.Deg2Rad;
     }
@@ -68,6 +71,17 @@ namespace MonsterTower
             for (int i = 0; i < parts.Length; i++)
             {
                 var c = parts[i];
+                if (c.Length > 2 && c[1] == ':')
+                {
+                    // a free piece: thin boards, poles, small cubes; long and upright when much taller than wide
+                    var f = c.Substring(2).Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                    char t = c[0] == 'P' ? 'W' : c[0];
+                    float fw = Cfg.Living(t) ? Cfg.MonW : f[2], fh = Cfg.Living(t) ? Cfg.MonH : f[3];
+                    bool up = !Cfg.Living(t) && fh > fw * 1.5f;
+                    list.Add(new ItemDef { id = i, t = t, free = true, fx = f[0], fy = f[1], fw = fw, fh = fh, vert = up,
+                        x = Mathf.FloorToInt(f[0]), y = Mathf.FloorToInt(f[1]), w = Mathf.Max(1, Mathf.RoundToInt(Mathf.Max(fw, fh))) });
+                    continue;
+                }
                 bool post = c[0] == 'P';   // P = an upright wooden post: column, row, height
                 list.Add(new ItemDef { id = i, t = post ? 'W' : c[0], x = c[1] - '0', y = c[2] - '0', w = c[3] - '0', vert = post });
             }
@@ -88,7 +102,11 @@ namespace MonsterTower
             this.codes = codes;
             SetupPhysics();
             var defs = Parse(codes);
-            foreach (var d in defs) { cols = Mathf.Max(cols, d.x + (d.vert ? 1 : d.w)); rows = Mathf.Max(rows, d.y + (d.vert ? d.w : 1)); }
+            foreach (var d in defs)
+            {
+                if (d.free) { cols = Mathf.Max(cols, Mathf.CeilToInt(d.fx + d.fw - 0.01f)); rows = Mathf.Max(rows, Mathf.CeilToInt(d.fy + d.fh - 0.01f)); continue; }
+                cols = Mathf.Max(cols, d.x + (d.vert ? 1 : d.w)); rows = Mathf.Max(rows, d.y + (d.vert ? d.w : 1));
+            }
             half = cols / 2f + Cfg.IslandMargin;
             scene = NewWorld();
             phys = scene.GetPhysicsScene2D();
@@ -99,13 +117,9 @@ namespace MonsterTower
             island.transform.SetParent(root.transform, false);
             island.transform.position = new Vector2(cols / 2f, -0.5f);
             var ib = island.AddComponent<BoxCollider2D>(); ib.size = new Vector2(half * 2, 1f);
-            ib.sharedMaterial = new PhysicsMaterial2D("island") { friction = 0.8f, bounciness = 0f };
+            ib.sharedMaterial = new PhysicsMaterial2D("island") { friction = 0.45f, bounciness = 0f };   // smooth cliff top: knocked pieces slide off instead of piling up
 
-            var meadow = new GameObject("Meadow");
-            meadow.transform.SetParent(root.transform, false);
-            meadow.transform.position = new Vector2(cols / 2f, Cfg.Ground - 0.5f);
-            var mb = meadow.AddComponent<BoxCollider2D>(); mb.size = new Vector2(120f, 1f);
-            mb.sharedMaterial = new PhysicsMaterial2D("meadow") { friction = 0.9f, bounciness = 0f };
+            // no ground below the cliff: whatever goes over the edge falls out of the world
 
             foreach (var d in defs) items.Add(Build(d));
         }
@@ -113,31 +127,37 @@ namespace MonsterTower
         Item Build(ItemDef d)
         {
             bool living = Cfg.Living(d.t);
-            float w = living ? 0.86f : d.vert ? 0.42f : d.w - 0.03f, h = living ? 0.96f : d.vert ? d.w - 0.03f : 0.995f;
+            float w = living ? Cfg.MonW : d.vert ? 0.42f : d.w - 0.03f, h = living ? Cfg.MonH : d.vert ? d.w - 0.03f : 0.995f;
+            if (d.free && !living) { w = d.fw - 0.02f; h = d.fh - 0.005f; }
             var go = new GameObject(d.t.ToString() + d.id);
             go.transform.SetParent(root.transform, false);
-            go.transform.position = new Vector2(d.x + (d.vert ? 0.5f : d.w / 2f), d.y + h / 2f + (living ? 0f : 0.0025f));
+            go.transform.position = d.free ? new Vector2(d.fx + d.fw / 2f, d.fy + h / 2f + (living ? 0f : 0.0025f))
+                                           : new Vector2(d.x + (d.vert ? 0.5f : d.w / 2f), d.y + h / 2f + (living ? 0f : 0.0025f));
             var rb = go.AddComponent<Rigidbody2D>();
             rb.sleepMode = RigidbodySleepMode2D.StartAsleep;
             rb.useAutoMass = true;
-            rb.linearDamping = 0f; rb.angularDamping = 0f;
+            rb.linearDamping = 0f; rb.angularDamping = living ? 0.4f : 0f;
             rb.interpolation = RigidbodyInterpolation2D.None;
             Collider2D col;
             if (living)
             {
+                // the monster's own outline: narrow feet, widest at arms and belly, round head (all monster art shares it)
                 var pc = go.AddComponent<PolygonCollider2D>();
-                float hw = w / 2, hh = h / 2, c = 0.24f;
-                pc.points = new[] {
-                    new Vector2(-hw + c, -hh), new Vector2(hw - c, -hh), new Vector2(hw, -hh + c), new Vector2(hw, hh - c),
-                    new Vector2(hw - c, hh), new Vector2(-hw + c, hh), new Vector2(-hw, hh - c), new Vector2(-hw, -hh + c) };
+                pc.points = Shape.Select(p => new Vector2(p.x * w, (p.y - 0.5f) * h)).ToArray();
                 col = pc;
             }
-            else if (d.t == 'B') { var cc = go.AddComponent<CircleCollider2D>(); cc.radius = 0.48f; col = cc; }
+            else if (d.t == 'B') { var cc = go.AddComponent<CircleCollider2D>(); cc.radius = d.free ? d.fw / 2 - 0.01f : 0.48f; col = cc; }
             else { var bc = go.AddComponent<BoxCollider2D>(); bc.size = new Vector2(w, h); col = bc; }
             col.density = Cfg.Density(d.t);
             col.sharedMaterial = Mat(d.t);
-            return new Item { id = d.id, t = d.t, gw = d.w, w = w, h = h, rb = rb, col = col, go = go, vert = d.vert };
+            if (living) rb.centerOfMass = new Vector2(0, -0.18f * h);   // chubby and bottom-heavy: wobbles back up unless it really tips over
+            return new Item { id = d.id, t = d.t, gw = d.w, w = w, h = h, rb = rb, col = col, go = go, vert = d.vert, free = d.free };
         }
+
+        static readonly Vector2[] Shape = {
+            new Vector2(0.25f, 0), new Vector2(0.43f, 0.12f), new Vector2(0.5f, 0.3f), new Vector2(0.43f, 0.6f), new Vector2(0.3f, 0.85f), new Vector2(0.15f, 1),
+            new Vector2(-0.15f, 1), new Vector2(-0.3f, 0.85f), new Vector2(-0.43f, 0.6f), new Vector2(-0.5f, 0.3f), new Vector2(-0.43f, 0.12f), new Vector2(-0.25f, 0) };
+        public float worstSpin;   // longest time any monster spun on the spot (a stuck-spinning check)
 
         public void WakeAll() { foreach (var it in items) if (it.alive) it.rb.WakeUp(); still = 0; }
 
@@ -157,17 +177,13 @@ namespace MonsterTower
             foreach (var it in items)
             {
                 if (!it.alive) continue;
-                // Hard landing: monsters stumble sideways. On a wide flat block they recover; near an edge or on a slope they topple.
                 if (Cfg.Living(it.t) && !it.off)
                 {
                     var v = it.rb.linearVelocity; float prev = it.prevVy;
-                    if (prev < -2.2f && v.y > prev * 0.4f)
-                    {
-                        var c = it.rb.position; float dir = Mathf.Sign(c.x - cols / 2f); if (Mathf.Abs(c.x - cols / 2f) < 1e-4f) dir = it.id % 2 == 1 ? 1 : -1;
-                        it.rb.AddForceAtPosition(new Vector2(dir * Cfg.Stumble * -prev * it.rb.mass, 0), c, ForceMode2D.Impulse);
-                        OnStumble?.Invoke(it);
-                    }
+                    if (prev < -2.2f && v.y > prev * 0.4f) OnStumble?.Invoke(it);   // hard landing: only the face reacts
                     it.prevVy = v.y;
+                    bool spinning = Mathf.Abs(it.rb.angularVelocity) > 90 && v.magnitude < 0.4f;
+                    it.spinT = spinning ? it.spinT + Cfg.Step : 0; worstSpin = Mathf.Max(worstSpin, it.spinT);
                 }
                 float y = it.rb.position.y;
                 if (!it.off && y < Cfg.FallLine) { it.off = true; OnOff?.Invoke(it); }

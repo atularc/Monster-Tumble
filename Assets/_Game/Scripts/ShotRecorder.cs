@@ -17,25 +17,25 @@ namespace MonsterTower
         {
             System.IO.Directory.CreateDirectory(dir);
             foreach (var f in System.IO.Directory.GetFiles(dir)) System.IO.File.Delete(f);
-            Time.captureFramerate = 30; int frame = 0, max = Mathf.RoundToInt(seconds * 30);
+            Game.ResetTutorial(); Time.captureFramerate = 30; int frame = 0, max = Mathf.RoundToInt(seconds * 30);
             System.Func<int, IEnumerator> wait = n => Frames(n, dir, () => frame++, () => frame >= max);
             foreach (int i in levels)
             {
                 if (frame >= max) break;
                 Game.I.LoadLevel(i);
-                yield return wait(40);
+                yield return wait(i == 0 ? 75 : 22);
                 foreach (var tag in Levels.All[i].solution.Split(','))
                 {
                     int id = int.Parse(tag.Substring(1)); int w = 0;
                     while (!Game.I.DebugReady && w < 240 && frame < max) { yield return wait(1); w++; }
                     var from = Game.I.DebugAimStart;
-                    for (int k = 0; k <= 24 && frame < max; k++) { Game.I.DebugAim(id, from, k / 24f); yield return wait(1); }
-                    yield return wait(8);
+                    for (int k = 0; k <= 16 && frame < max; k++) { Game.I.DebugAim(id, from, k / 16f); yield return wait(1); }
+                    yield return wait(4);
                     if (!Game.I.DebugFire(id)) break;
-                    yield return wait(20);
+                    yield return wait(10);
                 }
                 int e = 0; while (!Game.I.DebugEnded && e < 240 && frame < max) { yield return wait(1); e++; }
-                yield return wait(45);
+                yield return wait(24);
             }
             Time.captureFramerate = 0;
             System.IO.File.WriteAllText(dir + "/done.txt", frame.ToString());

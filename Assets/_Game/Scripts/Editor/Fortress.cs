@@ -115,6 +115,50 @@ namespace MonsterTower.EditorTools
             return null;
         }
 
+        // How often a player who just taps random blocks wins, with `shots` balls. A real puzzle scores near 0.
+        public static float RandomWinRate(string codes, int shots, int samples, int seed)
+        {
+            var r = new System.Random(seed); int wins = 0;
+            for (int s = 0; s < samples; s++)
+            {
+                var path = new List<int>();
+                for (int k = 0; k < shots; k++)
+                {
+                    Solver.Play(codes, path, out var targets);
+                    if (targets.Count == 0) break;
+                    path.Add(targets[r.Next(targets.Count)]);
+                    int res = Solver.PlayCount(codes, path, out _, out _);
+                    if (res == 1) { wins++; break; }
+                    if (res < 0) break;
+                }
+            }
+            return wins / (float)samples;
+        }
+
+        // Hard levels: at least 2 shots, no single shot wins, and random tapping (par + 1 balls) rarely wins.
+        // Logs/hard.txt: codes|par|solution|randomWinRate|pieces|floors
+        public static void RunHard(int seed0, int count)
+        {
+            EditorWorld.Use();
+            var log = new StringBuilder();
+            for (int i = 0; i < count; i++)
+            {
+                int seed = seed0 + i, floors = 2 + seed % 2, width = 6 + (seed / 2) % 5;
+                var codes = Make(seed, floors, width);
+                if (codes == null) continue;
+                if (Solver.StartDrift(codes, out _) > 0.1f) continue;
+                var sol = Beam(codes, 4, 5, out int firstWins);
+                if (sol == null || sol.Count < 2 || firstWins > 0) continue;
+                float rate = RandomWinRate(codes, sol.Count + 1, 30, seed);
+                if (rate > 0.4f) continue;
+                string tags = string.Join(",", sol.Select(id => Board.Parse(codes)[id].t.ToString() + id));
+                log.AppendLine($"{codes}|{sol.Count}|{tags}|{rate:F3}|{codes.Split(' ').Length}|{floors}");
+                System.IO.File.WriteAllText("Logs/hard.txt", log.ToString());
+            }
+            log.AppendLine("DONE");
+            System.IO.File.WriteAllText("Logs/hard.txt", log.ToString());
+        }
+
         [UnityEditor.MenuItem("Monster Tower/5. Generate fortresses")]
         public static void Run() => Run(0, 200);
 

@@ -136,7 +136,7 @@ namespace MonsterTower.EditorTools
             if (!game) game = new GameObject("Game").AddComponent<Game>();
             game.AddMissingSceneObjects();
             var ui = game.GetComponent<Ui>();
-            if (!ui.InScene) ui.BuildLayout();
+            if (!ui.InScene) ui.BuildLayout(); else ui.AddMissingParts();
             if (!Object.FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>()) { var es = new GameObject("EventSystem"); es.AddComponent<UnityEngine.EventSystems.EventSystem>(); es.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>(); }
             EditorUtility.SetDirty(game); EditorUtility.SetDirty(ui);
             EditorSceneManager.MarkSceneDirty(sc);
@@ -176,10 +176,10 @@ namespace MonsterTower.EditorTools
         static void Player()
         {
             PlayerSettings.companyName = "Monster Tower";
-            PlayerSettings.productName = "Monster Tower";
+            PlayerSettings.productName = "Monster Tumble";
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;
             PlayerSettings.WebGL.decompressionFallback = true;      // works on any static host, even without Brotli headers
-            PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.None;
+            PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.FullWithoutStacktrace;   // a stray error is logged and the game keeps running (None halts the whole game)
             PlayerSettings.WebGL.dataCaching = true;
             PlayerSettings.WebGL.nameFilesAsHashes = false;
             PlayerSettings.WebGL.showDiagnostics = false;
@@ -188,7 +188,7 @@ namespace MonsterTower.EditorTools
             PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.WebGL, ManagedStrippingLevel.High);
             PlayerSettings.SetIl2CppCodeGeneration(UnityEditor.Build.NamedBuildTarget.WebGL, UnityEditor.Build.Il2CppCodeGeneration.OptimizeSize);
             PlayerSettings.SetIl2CppCompilerConfiguration(UnityEditor.Build.NamedBuildTarget.WebGL, Il2CppCompilerConfiguration.Master);
-            PlayerSettings.SplashScreen.show = false;
+            PlayerSettings.SplashScreen.show = false; PlayerSettings.SplashScreen.showUnityLogo = false;
             PlayerSettings.colorSpace = ColorSpace.Gamma;
             PlayerSettings.runInBackground = false;
             PlayerSettings.SetGraphicsAPIs(BuildTarget.WebGL, new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 });
